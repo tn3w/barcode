@@ -2,6 +2,7 @@ mod clean;
 mod download;
 mod facts;
 mod food_data_central;
+mod medical_devices;
 mod nudger;
 mod open_facts;
 mod product_registers;
@@ -18,6 +19,7 @@ use crate::facts::Facts;
 const USAGE: &str = "sources nudger <directory>
 sources open-facts <directory>
 sources food-data-central <directory>
+sources medical-devices <directory>
 sources clothing-labels <directory>
 sources supplement-labels <directory>
 sources energy-star <directory>
@@ -46,6 +48,7 @@ fn collect(kind: &str, directory: &Path) -> Result<()> {
         "nudger" => nudger::collect,
         "open-facts" => open_facts::collect,
         "food-data-central" => food_data_central::collect,
+        "medical-devices" => medical_devices::collect,
         "clothing-labels" => product_registers::collect_clothing_labels,
         "supplement-labels" => product_registers::collect_supplement_labels,
         "energy-star" => product_registers::collect_energy_star,

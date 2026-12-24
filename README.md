@@ -27,6 +27,7 @@ It also contains these official registers:
 | Source | Data | License |
 |---|---|---|
 | `food-data-central` | [USDA FoodData Central](https://fdc.nal.usda.gov), branded foods | [CC0 1.0](https://fdc.nal.usda.gov/api-guide/) |
+| `medical-devices` | [AccessGUDID](https://accessgudid.nlm.nih.gov), FDA and NLM, without GMDN | [CC0 1.0](https://open.fda.gov/license/) |
 | `clothing-labels` | [Affichage environnemental des vêtements](https://www.data.gouv.fr/datasets/6926d87a651def3a68c211ec) | [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence) |
 | `supplement-labels` | [NIH Dietary Supplement Label Database](https://dsld.od.nih.gov) | [CC0 1.0](https://api.ods.od.nih.gov/dsld/v9/) |
 | `energy-star` | [ENERGY STAR UPC codes](https://data.energystar.gov/d/8edu-y555) | [Public domain](https://edg.epa.gov/EPA_Data_License.html) |
