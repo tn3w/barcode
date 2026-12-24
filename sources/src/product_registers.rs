@@ -2,7 +2,7 @@ use anyhow::{Result, ensure};
 use products::{Field, Source};
 use zip::read::read_zipfile_from_stream;
 
-use crate::download::{Download, agent, find_link};
+use crate::download::{Download, agent, fetch, find_link};
 use crate::facts::Facts;
 use crate::table::{Table, separated_by};
 
@@ -31,6 +31,20 @@ const SUPPLEMENT_LABELS: Table = Table {
         (Field::Name, "Product Name"),
         (Field::Brand, "Brand Name"),
         (Field::Quantity, "Net Contents"),
+    ],
+};
+
+const ENERGY_STAR_PRODUCTS: &str =
+    "https://data.energystar.gov/resource/8edu-y555.csv?$limit=1000000";
+const ENERGY_STAR: Table = Table {
+    source: Source::EnergyStar,
+    codes: &["upc"],
+    month: None,
+    fields: &[
+        (Field::Name, "model_name"),
+        (Field::Brand, "brand_name"),
+        (Field::Category, "product_type"),
+        (Field::Model, "model_number"),
     ],
 };
 
@@ -69,6 +83,13 @@ pub fn collect_supplement_labels(facts: &mut Facts) -> Result<()> {
     Ok(())
 }
 
+pub fn collect_energy_star(facts: &mut Facts) -> Result<()> {
+    let table = fetch(&agent(), ENERGY_STAR_PRODUCTS)?;
+    let rows = ENERGY_STAR.read(separated_by(b',', &table[..]), facts)?;
+    println!("rows: {rows}");
+    Ok(())
+}
+
 pub fn collect_eu_ecolabel(facts: &mut Facts) -> Result<()> {
     let table = Download::open(&agent(), ECOLABEL_PRODUCTS)?;
     let rows = EU_ECOLABEL.read(separated_by(b';', table), facts)?;
@@ -103,5 +124,11 @@ B-2 100 mg,Vitamin World,0 74312 70640 0,100 Tablet(s),2011-11-25";
         let reader = separated_by(b',', table.as_bytes());
         let facts = collected(|facts| SUPPLEMENT_LABELS.read(reader, facts)).unwrap();
         assert_eq!(facts["0074312706400"].fields[&Field::Name], "B-2 100 mg");
+    }
+
+    #[test]
+    fn fails_when_a_column_is_missing() {
+        let reader = separated_by(b',', "upc,brand_name".as_bytes());
+        assert!(collected(|facts| ENERGY_STAR.read(reader, facts)).is_err());
     }
 }

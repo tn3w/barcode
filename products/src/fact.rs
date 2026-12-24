@@ -27,6 +27,7 @@ pub enum Source {
     FoodDataCentral,
     ClothingLabels,
     SupplementLabels,
+    EnergyStar,
     EuEcolabel,
 }
 
