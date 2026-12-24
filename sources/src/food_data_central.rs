@@ -59,7 +59,8 @@ fn read_foods(file: impl Read, facts: &mut Facts) -> Result<u64> {
         if !line.starts_with("{\"foodClass\"") {
             continue;
         }
-        let food = serde_json::from_str(line.trim_end_matches(','))?;
+        let mut foods = serde_json::Deserializer::from_str(&line).into_iter();
+        let food = foods.next().context("empty line")??;
         facts.save(read_food(&food))?;
         rows += 1;
     }
@@ -122,6 +123,7 @@ fn month(date: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::facts::collected;
 
     const FOOD: &str = r#"{"foodClass":"Branded",
         "description":"COOKIES, CHOCOLATE CHIP, CHOCOLATE CHIP",
@@ -149,6 +151,16 @@ mod tests {
                 .map(|(field, text)| (field, text.to_owned()))
                 .into()
         );
+    }
+
+    #[test]
+    fn reads_the_last_food() {
+        let food = r#"{"foodClass":"Branded","gtinUpc":"036000291452",
+            "description":"TOFFEE"}"#
+            .replace('\n', "");
+        let file = format!("{{\"BrandedFoods\": [\n{food},\n{food}]}}\n");
+        let foods = collected(|facts| read_foods(file.as_bytes(), facts)).unwrap();
+        assert_eq!(foods["0036000291452"].fields[&Field::Name], "TOFFEE");
     }
 
     #[test]
