@@ -7,7 +7,8 @@ on:
         type: string
         default: >-
           ["nudger", "open-facts", "food-data-central", "medical-devices", "price-lists",
-          "clothing-labels", "medicines", "supplement-labels", "energy-star", "eu-ecolabel"]
+          "clothing-labels", "medicines", "supplement-labels", "energy-star", "eu-ecolabel",
+          "discogs", "musicbrainz", "open-product-data", "bnf"]
       web_data_commons:
         description: Read Web Data Commons, which never changes
         type: boolean

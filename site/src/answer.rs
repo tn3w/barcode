@@ -163,6 +163,13 @@ pub fn attribution(source: Source) -> (&'static str, &'static str) {
             "NIH Dietary Supplement Label Database",
             "https://dsld.od.nih.gov",
         ),
+        Source::Discogs => ("Discogs", "https://data.discogs.com"),
+        Source::Musicbrainz => ("MusicBrainz", "https://musicbrainz.org"),
+        Source::OpenProductData => (
+            "Open Product Data of 2014",
+            "https://github.com/ferrisoxide/brocade_sources",
+        ),
+        Source::Bnf => ("Bibliothèque nationale de France", "https://api.bnf.fr"),
         Source::EnergyStar => ("ENERGY STAR", "https://data.energystar.gov"),
         Source::EuEcolabel => (
             "EU Ecolabel",

@@ -32,6 +32,10 @@ pub enum Source {
     SupplementLabels,
     EnergyStar,
     EuEcolabel,
+    Discogs,
+    OpenProductData,
+    Bnf,
+    Musicbrainz,
 }
 
 #[derive(

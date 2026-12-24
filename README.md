@@ -19,8 +19,14 @@ work and publishes the finished file as a release.
 The code is Apache-2.0. The database is under the
 [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/) and contains data from
 [Nudger](https://nudger.fr/opendata), [Open Food Facts](https://world.openfoodfacts.org) and its
-sister projects, [Web Data Commons](https://webdatacommons.org) and
-[Common Crawl](https://commoncrawl.org).
+sister projects, [Common Crawl](https://commoncrawl.org) and:
+
+| Source | License |
+|---|---|
+| [Discogs](https://data.discogs.com) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| [Open Product Data](https://github.com/ferrisoxide/brocade_sources) of 2014 | [ODbL](https://opendatacommons.org/licenses/odbl/1-0/) |
+| Films and games of the [Bibliothèque nationale de France](https://api.bnf.fr) | [Licence Ouverte](https://www.etalab.gouv.fr/licence-ouverte-open-licence/) |
+| Core data of [MusicBrainz](https://musicbrainz.org/doc/MusicBrainz_Database) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
 
 It also contains these official registers:
 

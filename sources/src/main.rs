@@ -1,11 +1,15 @@
+mod bnf;
 mod clean;
+mod discogs;
 mod download;
 mod facts;
 mod food_data_central;
 mod medical_devices;
 mod medicines;
+mod musicbrainz;
 mod nudger;
 mod open_facts;
+mod open_product_data;
 mod price_lists;
 mod product_registers;
 mod table;
@@ -28,6 +32,10 @@ sources medicines <directory>
 sources supplement-labels <directory>
 sources energy-star <directory>
 sources eu-ecolabel <directory>
+sources discogs <directory>
+sources musicbrainz <directory>
+sources open-product-data <directory>
+sources bnf <directory>
 sources web-data-commons <part>/<parts> <directory>";
 
 fn main() -> Result<()> {
@@ -59,6 +67,10 @@ fn collect(kind: &str, directory: &Path) -> Result<()> {
         "supplement-labels" => product_registers::collect_supplement_labels,
         "energy-star" => product_registers::collect_energy_star,
         "eu-ecolabel" => product_registers::collect_eu_ecolabel,
+        "discogs" => discogs::collect,
+        "musicbrainz" => musicbrainz::collect,
+        "open-product-data" => open_product_data::collect,
+        "bnf" => bnf::collect,
         _ => bail!("{USAGE}"),
     };
     let mut facts = Facts::create(directory, kind)?;
