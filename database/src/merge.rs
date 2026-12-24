@@ -1,0 +1,311 @@
+use std::cmp::Reverse;
+use std::collections::btree_map::Entry;
+use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::fs::{self, File};
+use std::io::Write;
+use std::path::Path;
+
+use anyhow::{Context, Result};
+use products::{Fact, Field, Source, read_shard};
+
+use crate::{Confidence, Product};
+
+const COMPRESSION: i32 = 6;
+const MOST_COMPARED: usize = 50;
+const SHORTEST_NAME_WORD: usize = 4;
+const LANGUAGES: &str = "aa ab ae af ak am an ar as av ay az ba be bg bh bi bm bn bo br \
+    bs ca ce ch co cr cs cu cv cy da de dv dz ee el en eo es et eu fa ff fi fj fo fr fy \
+    ga gd gl gn gu gv ha he hi ho hr ht hu hy hz ia id ie ig ii ik io is it iu ja jv ka \
+    kg ki kj kk kl km kn ko kr ks ku kv kw ky la lb lg li ln lo lt lu lv mg mh mi mk ml \
+    mn mr ms mt my na nb nd ne ng nl nn no nr nv ny oc oj om or os pa pi pl ps pt qu rm \
+    rn ro ru rw sa sc sd se sg sh si sk sl sm sn so sq sr ss st su sv sw ta te tg th ti \
+    tk tl tn to tr ts tt tw ty ug uk ur uz ve vi vo wa wo xh yi yo za zh zu";
+
+struct Candidate<'a> {
+    fact: &'a Fact,
+    text: &'a str,
+    words: Vec<String>,
+}
+
+#[derive(PartialEq, Eq, Hash)]
+enum Origin<'a> {
+    Website(&'a str),
+    Dataset(Source),
+}
+
+pub fn merge(facts_directory: &Path, shard: u64, output: &Path) -> Result<usize> {
+    let mut facts = read_facts(&facts_directory.join(shard.to_string()))?;
+    facts.sort_by_key(|fact| fact.gtin);
+
+    let mut file = zstd::Encoder::new(File::create(output)?, COMPRESSION)?;
+    let mut count = 0;
+
+    for facts in facts.chunk_by(|left, right| left.gtin == right.gtin) {
+        serde_json::to_writer(&mut file, &merge_product(facts))?;
+        file.write_all(b"\n")?;
+        count += 1;
+    }
+    file.finish()?;
+    Ok(count)
+}
+
+fn read_facts(directory: &Path) -> Result<Vec<Fact>> {
+    let mut facts = Vec::new();
+
+    for entry in fs::read_dir(directory).with_context(|| format!("{directory:?}"))? {
+        let path = entry?.path();
+        for fact in read_shard(&path)? {
+            facts.push(fact.with_context(|| format!("{path:?}"))?);
+        }
+    }
+    Ok(facts)
+}
+
+pub fn merge_product(facts: &[Fact]) -> Product {
+    let present: BTreeSet<Field> = facts
+        .iter()
+        .flat_map(|fact| fact.fields.keys().copied())
+        .collect();
+
+    let mut fields: BTreeMap<Field, String> = present
+        .into_iter()
+        .filter_map(|field| {
+            let best = best_candidate(field, facts.iter())?;
+            Some((field, single_line(best.text)))
+        })
+        .collect();
+
+    let name = best_candidate(Field::Name, facts.iter());
+    fields.remove(&Field::Language);
+    if let Some(language) = name.as_ref().and_then(|name| language_of(name, facts)) {
+        fields.insert(Field::Language, language);
+    }
+    drop_repetitions(&mut fields);
+    move_size_out_of_model(&mut fields);
+
+    let fact = name.as_ref().map_or(&facts[0], |name| name.fact);
+    let newest = facts.iter().map(|fact| &fact.month).max();
+
+    Product {
+        gtin: fact.gtin,
+        month: newest.filter(|month| !month.is_empty()).cloned(),
+        website: fact.website.as_deref().map(single_line),
+        confidence: confidence(name, facts),
+        sources: facts.iter().map(|fact| fact.source).collect(),
+        fields,
+    }
+}
+
+fn best_candidate<'a>(
+    field: Field,
+    facts: impl Iterator<Item = &'a Fact>,
+) -> Option<Candidate<'a>> {
+    let mut candidates = candidates(field, facts);
+    let agreements: Vec<usize> = candidates
+        .iter()
+        .map(|candidate| agreement(field, candidate, &candidates))
+        .collect();
+
+    let best = (0..candidates.len())
+        .max_by_key(|position| (agreements[*position], Reverse(*position)))?;
+    Some(candidates.swap_remove(best))
+}
+
+fn candidates<'a>(
+    field: Field,
+    facts: impl Iterator<Item = &'a Fact>,
+) -> Vec<Candidate<'a>> {
+    let mut texts: Vec<(&Fact, &str)> = facts
+        .filter_map(|fact| Some((fact, fact.fields.get(&field)?.trim())))
+        .filter(|(_, text)| is_kept(field, text))
+        .collect();
+    texts.sort_by_key(|(fact, text)| {
+        (quality(field, fact.source), Reverse(&fact.month), *text)
+    });
+    texts.truncate(MOST_COMPARED);
+
+    texts
+        .into_iter()
+        .map(|(fact, text)| Candidate {
+            fact,
+            text,
+            words: words(field, text),
+        })
+        .collect()
+}
+
+fn is_kept(field: Field, text: &str) -> bool {
+    match field {
+        Field::Image => is_short_image(text),
+        Field::Language => language_code(text).is_some(),
+        _ => !text.is_empty(),
+    }
+}
+
+fn is_short_image(text: &str) -> bool {
+    text.split_once('/').is_some_and(|(project, name)| {
+        let is_word = project.bytes().all(|letter| letter.is_ascii_lowercase());
+        is_word && !project.is_empty() && !name.is_empty()
+    })
+}
+
+fn language_code(text: &str) -> Option<String> {
+    let code = text.split(['-', '_']).next()?.to_lowercase();
+    LANGUAGES
+        .split_whitespace()
+        .any(|language| language == code)
+        .then_some(code)
+}
+
+fn quality(field: Field, source: Source) -> u8 {
+    match source {
+        Source::OpenFacts if is_best_in_open_facts(field) => 0,
+        Source::Crawler => 1,
+        Source::CommonCrawl => 2,
+        Source::WebDataCommons => 3,
+        Source::OpenFacts => 4,
+        Source::Nudger => 5,
+    }
+}
+
+fn is_best_in_open_facts(field: Field) -> bool {
+    matches!(
+        field,
+        Field::Category
+            | Field::Quantity
+            | Field::Image
+            | Field::Ingredients
+            | Field::Allergens
+            | Field::Labels
+            | Field::Packaging
+            | Field::NutriScore
+            | Field::NovaGroup
+            | Field::EnergyKcal
+            | Field::Fat
+            | Field::SaturatedFat
+            | Field::Carbohydrates
+            | Field::Sugars
+            | Field::Fiber
+            | Field::Proteins
+            | Field::Salt
+    )
+}
+
+fn words(field: Field, text: &str) -> Vec<String> {
+    let text = text.to_lowercase();
+    let words = text
+        .split(|letter: char| !letter.is_alphanumeric())
+        .filter(|word| !word.is_empty());
+
+    if field != Field::Name {
+        return words.map(str::to_owned).collect();
+    }
+    let distinctive = words.filter(|word| is_distinctive(word));
+    let unique: BTreeSet<&str> = distinctive.collect();
+    unique.into_iter().map(str::to_owned).collect()
+}
+
+fn is_distinctive(word: &str) -> bool {
+    word.chars().count() >= SHORTEST_NAME_WORD || word.contains(char::is_numeric)
+}
+
+fn agreement(field: Field, candidate: &Candidate, others: &[Candidate]) -> usize {
+    others
+        .iter()
+        .filter(|other| agrees(field, candidate, other))
+        .map(|other| origin(other.fact))
+        .collect::<HashSet<_>>()
+        .len()
+}
+
+fn agrees(field: Field, left: &Candidate, right: &Candidate) -> bool {
+    if left.text == right.text {
+        return true;
+    }
+    if field != Field::Name {
+        return !left.words.is_empty() && left.words == right.words;
+    }
+    let is_shared = |word: &&String| right.words.contains(word);
+    let shared = left.words.iter().filter(is_shared).count();
+    let shortest = left.words.len().min(right.words.len());
+    shared >= 2 || (shared == 1 && shortest == 1)
+}
+
+fn origin(fact: &Fact) -> Origin<'_> {
+    match &fact.website {
+        Some(website) => Origin::Website(website),
+        None => Origin::Dataset(fact.source),
+    }
+}
+
+fn language_of(name: &Candidate, facts: &[Fact]) -> Option<String> {
+    let own = name.fact.fields.get(&Field::Language);
+    let same_name = facts.iter().filter(|fact| {
+        let other = fact.fields.get(&Field::Name);
+        other.is_some_and(|other| other.trim() == name.text)
+    });
+    own.and_then(|own| language_code(own)).or_else(|| {
+        let best = best_candidate(Field::Language, same_name)?;
+        language_code(best.text)
+    })
+}
+
+fn drop_repetitions(fields: &mut BTreeMap<Field, String>) {
+    let Some(name) = fields.get(&Field::Name).map(|name| name.to_lowercase()) else {
+        return;
+    };
+    for field in [Field::Brand, Field::Model] {
+        if fields.get(&field).map(|text| text.to_lowercase()) == Some(name.clone()) {
+            fields.remove(&field);
+        }
+    }
+}
+
+fn move_size_out_of_model(fields: &mut BTreeMap<Field, String>) {
+    if let Entry::Occupied(model) = fields.entry(Field::Model)
+        && is_size(model.get())
+    {
+        let size = model.remove();
+        fields.entry(Field::Size).or_insert(size);
+    }
+}
+
+fn is_size(text: &str) -> bool {
+    let text = text.to_lowercase();
+    let Some(numbers) = ["cm", "mm"].iter().find_map(|unit| text.strip_suffix(unit))
+    else {
+        return false;
+    };
+    numbers.starts_with(|letter: char| letter.is_ascii_digit())
+        && numbers
+            .chars()
+            .all(|letter| letter.is_ascii_digit() || "x*., ".contains(letter))
+}
+
+fn confidence(name: Option<Candidate>, facts: &[Fact]) -> Confidence {
+    let Some(name) = name else {
+        return Confidence::Low;
+    };
+    let is_single_offer = facts.len() == 1 && facts[0].source == Source::Nudger;
+    let has_brand = facts[0].fields.contains_key(&Field::Brand);
+    if name.fact.gtin.is_store_internal() || (is_single_offer && !has_brand) {
+        return Confidence::Low;
+    }
+
+    let names = candidates(Field::Name, facts.iter());
+    let supporters = agreement(Field::Name, &name, &names);
+    let origins = names.iter().map(|other| origin(other.fact));
+    let origins = origins.collect::<HashSet<_>>().len();
+
+    if origins >= 3 && supporters * 3 <= origins {
+        return Confidence::Low;
+    }
+    if supporters >= 2 {
+        return Confidence::High;
+    }
+    Confidence::Medium
+}
+
+fn single_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}

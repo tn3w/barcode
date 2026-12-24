@@ -1,0 +1,212 @@
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::Path;
+use std::sync::Arc;
+
+use axum::body::{Body, to_bytes};
+use axum::http::Request;
+use products::{Fact, Field, Gtin, ShardWriter, Source};
+use serde_json::{Value, json};
+use site::{Store, router};
+use tempfile::TempDir;
+use tower::ServiceExt;
+
+const PEN: &str = "4006381333931";
+
+fn fact(barcode: &str, name: &str) -> Fact {
+    Fact {
+        gtin: Gtin::parse(barcode).unwrap(),
+        source: Source::OpenFacts,
+        month: "2026-12".into(),
+        website: None,
+        fields: BTreeMap::from([
+            (Field::Name, name.into()),
+            (Field::Language, "de".into()),
+            (Field::Weight, "0,4 kg".into()),
+            (Field::Width, "1.5 cm".into()),
+            (Field::Image, "food/front_en.17".into()),
+            (Field::NutriScore, "a".into()),
+            (Field::NovaGroup, "4".into()),
+            (Field::Sugars, "1.5".into()),
+        ]),
+    }
+}
+
+fn write_database(directory: &Path, name: &str) {
+    let (facts, merged) = (directory.join("facts"), directory.join("merged"));
+    let mut writer = ShardWriter::create(&facts, "test").unwrap();
+    for barcode in [PEN, "4006381333948", "4006381333955"] {
+        writer.write(&fact(barcode, name)).unwrap();
+    }
+    writer.finish().unwrap();
+
+    fs::create_dir_all(&merged).unwrap();
+    for shard in 0..products::SHARDS {
+        let output = merged.join(format!("{shard}.ndjson.zst"));
+        database::merge(&facts, shard, &output).unwrap();
+    }
+    let new = directory.join("new.db");
+    database::build(&merged, &new).unwrap();
+    fs::rename(new, directory.join("products.db")).unwrap();
+}
+
+fn store(name: &str) -> (TempDir, Arc<Store>) {
+    let directory = TempDir::new().unwrap();
+    write_database(directory.path(), name);
+    let store = Store::open(&directory.path().join("products.db")).unwrap();
+    (directory, store)
+}
+
+async fn ask(store: &Arc<Store>, request: Request<Body>) -> (u16, String, String) {
+    let response = router(store.clone()).oneshot(request).await.unwrap();
+    let cache = response.headers().get("cache-control").unwrap();
+    let cache = cache.to_str().unwrap().to_owned();
+    let status = response.status().as_u16();
+    let body = to_bytes(response.into_body(), 1 << 20).await.unwrap();
+    (status, cache, String::from_utf8(body.to_vec()).unwrap())
+}
+
+async fn get(store: &Arc<Store>, path: &str) -> (u16, String, String) {
+    ask(store, Request::get(path).body(Body::empty()).unwrap()).await
+}
+
+fn assert_described(schema: &str, answer: &str) -> Value {
+    let description: Value =
+        serde_json::from_str(include_str!("../src/openapi.json")).unwrap();
+    let schema = json!({
+        "$ref": format!("#/components/schemas/{schema}"),
+        "components": description["components"],
+    });
+    let answer = serde_json::from_str(answer).unwrap();
+    jsonschema::validate(&schema, &answer).unwrap();
+    answer
+}
+
+#[tokio::test]
+async fn answers_match_their_description() {
+    let (_directory, store) = store("Stift");
+    let (status, cache, body) = get(&store, &format!("/api/gtin/{PEN}")).await;
+    assert_eq!((status, cache.as_str()), (200, "public, max-age=3600"));
+
+    let folder = "https://images.openfoodfacts.org/images/products/400/638/133/3931";
+    assert_eq!(
+        assert_described("Product", &body),
+        json!({
+            "gtin": PEN,
+            "name": "Stift",
+            "language": "de",
+            "weight_grams": 400.0,
+            "width_millimeters": 15.0,
+            "image_url": format!("{folder}/front_en.17.400.jpg"),
+            "nutri_score": "a",
+            "nova_group": 4,
+            "sugars_grams_per_100_grams": 1.5,
+            "issuing_country": "Germany",
+            "sources": ["open_facts"],
+            "confidence": "medium",
+            "month": "2026-12",
+        })
+    );
+
+    let (_, _, body) = get(&store, "/api/stats").await;
+    assert_eq!(assert_described("Statistics", &body)["products"], 3);
+}
+
+#[tokio::test]
+async fn failures_are_explained_and_not_cached() {
+    let (_directory, store) = store("Stift");
+    for (path, expected_status, error) in [
+        ("/api/gtin/123", 400, "invalid_length"),
+        ("/api/gtin/4006381333932", 400, "invalid_check_digit"),
+        ("/api/gtin/00000000", 400, "invalid_check_digit"),
+        ("/api/gtin/40063813339e1", 400, "invalid_characters"),
+        ("/api/gtin/96385074", 404, "unknown_product"),
+        ("/api/gtin/9780306406157", 404, "book"),
+        ("/api/prefix/400638", 400, "invalid_prefix"),
+        ("/api/prefix/4006381?limit=x", 400, "invalid_request"),
+        ("/api/prefix/4006381?cursor=96385074", 400, "invalid_cursor"),
+        ("/api/other", 404, "unknown_page"),
+    ] {
+        let (status, cache, body) = get(&store, path).await;
+        assert_eq!(
+            (status, cache.as_str()),
+            (expected_status, "no-store"),
+            "{path}"
+        );
+        assert_eq!(assert_described("Failure", &body)["error"], error, "{path}");
+    }
+}
+
+#[tokio::test]
+async fn batch_answers_in_order() {
+    let (_directory, store) = store("Stift");
+    let post = |body: Value| {
+        Request::post("/api/batch")
+            .header("content-type", "application/json")
+            .body(Body::from(body.to_string()))
+            .unwrap()
+    };
+
+    let request = post(json!({"barcodes": ["123", PEN]}));
+    let (status, _, body) = ask(&store, request).await;
+    let answer = assert_described("BatchAnswer", &body);
+    assert_eq!(status, 200);
+    assert_eq!(answer["results"][0]["failure"]["error"], "invalid_length");
+    assert_eq!(answer["results"][1]["product"]["name"], "Stift");
+
+    for wrong in [
+        json!({"barcodes": vec![PEN; 101]}),
+        json!({"barcodes": []}),
+        json!({"codes": []}),
+    ] {
+        let (status, _, body) = ask(&store, post(wrong)).await;
+        assert_eq!(status, 400);
+        assert_described("Failure", &body);
+    }
+}
+
+#[tokio::test]
+async fn prefix_has_pages() {
+    let (_directory, store) = store("Stift");
+    let (_, _, body) = get(&store, "/api/prefix/4006381?limit=2").await;
+    let first = assert_described("ProductPage", &body);
+    assert_eq!(first["products"].as_array().unwrap().len(), 2);
+
+    let cursor = first["next_cursor"].as_str().unwrap();
+    let path = format!("/api/prefix/4006381?limit=2&cursor={cursor}");
+    let (_, _, body) = get(&store, &path).await;
+    let second = assert_described("ProductPage", &body);
+    assert_eq!(second["products"][0]["gtin"], "4006381333955");
+    assert_eq!(second.get("next_cursor"), None);
+}
+
+#[tokio::test]
+async fn pages_escape_data() {
+    let (_directory, store) = store("<script>alert(1)</script>");
+    let (status, _, page) = get(&store, &format!("/{PEN}")).await;
+    assert_eq!(status, 200);
+    assert!(!page.contains("<script>") && page.contains("script"));
+
+    let (status, cache, page) = get(&store, "/96385074").await;
+    assert_eq!((status, cache.as_str()), (404, "no-store"));
+    assert!(page.contains("No product is known"));
+
+    let (status, _, page) = get(&store, "/").await;
+    assert_eq!(status, 200);
+    assert!(page.contains("Open Food Facts") && page.contains("Open Database License"));
+}
+
+#[tokio::test]
+async fn new_file_is_used_and_damaged_file_is_ignored() {
+    let (directory, store) = store("Old");
+    write_database(directory.path(), "New");
+    store.refresh().unwrap();
+    let (_, _, body) = get(&store, &format!("/api/gtin/{PEN}")).await;
+    assert!(body.contains("New"));
+
+    let damaged = directory.path().join("damaged.db");
+    fs::write(&damaged, "damaged").unwrap();
+    fs::rename(damaged, directory.path().join("products.db")).unwrap();
+    assert!(store.refresh().is_err());
+    assert_eq!(get(&store, &format!("/api/gtin/{PEN}")).await.0, 200);
+}

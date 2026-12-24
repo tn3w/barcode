@@ -1,0 +1,122 @@
+name: build
+on:
+  workflow_dispatch:
+    inputs: &inputs
+      runs:
+        description: Ids of the runs that made the artifacts facts-*, separated by spaces
+        required: true
+        type: string
+  workflow_call:
+    inputs: *inputs
+
+permissions:
+  contents: read
+
+concurrency: build
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  merge:
+    strategy:
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7]
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    permissions:
+      actions: read
+      contents: read
+    env:
+      PART: ${{ matrix.part }}
+      RUNS: ${{ inputs.runs }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo build --release --locked --package database
+
+      - name: Collect the facts of 8 shards
+        run: |
+          for run in $RUNS; do
+            gh api --paginate "repos/$GH_REPO/actions/runs/$run/artifacts" --jq \
+              '.artifacts[] | select(.name | startswith("facts-")) | .id' >> artifacts
+          done
+          test -s artifacts
+
+          for artifact in $(cat artifacts); do
+            gh api "repos/$GH_REPO/actions/artifacts/$artifact/zip" > artifact.zip
+            for shard in $(seq "$PART" 8 63); do
+              mkdir -p "facts/$shard"
+              unzip -q artifact.zip "$shard/*" -d extracted
+              for file in "extracted/$shard"/*; do
+                mv "$file" "facts/$shard/$artifact-$(basename "$file")"
+              done
+            done
+            rm artifact.zip
+          done
+
+      - name: Merge
+        run: |
+          mkdir merged
+          for shard in $(seq "$PART" 8 63); do
+            target/release/database merge facts "$shard" "merged/$shard.ndjson.zst"
+            rm -r "facts/$shard"
+          done
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: merged-${{ matrix.part }}
+          path: merged
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+  publish:
+    needs: merge
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo build --release --locked --package database
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: merged-*
+          path: merged
+          merge-multiple: true
+
+      - name: Build
+        run: |
+          test "$(ls merged | wc -l)" = 64
+          target/release/database build merged products.db
+          rm -r merged
+
+      - name: Test
+        run: >
+          target/release/database check products.db
+          3017620422003 5449000000996 7622210449283
+
+      - name: Publish
+        run: |
+          mkdir release
+          target/release/database metadata products.db > release/metadata.json
+          sha256sum products.db > release/SHA256SUMS
+          split --bytes=1900M --numeric-suffixes --suffix-length=3 \
+            products.db release/products.db.
+          rm products.db
+          (cd release && sha256sum products.db.* metadata.json >> SHA256SUMS)
+
+          tag="data-$(jq --raw-output .built release/metadata.json)"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release delete "$tag" --cleanup-tag --yes
+          fi
+          gh release create "$tag" release/* --title "$tag" --target "$GITHUB_SHA" \
+            --notes "Join the parts with \`cat products.db.* > products.db\`.
+          Open Database License 1.0, sources: see README.md."
+
+      - name: Keep the last 3 releases
+        run: |
+          gh release list --limit 100 --json tagName --jq \
+            '[.[].tagName | select(startswith("data-"))] | sort | .[:-3][]' |
+            while read -r tag; do gh release delete "$tag" --cleanup-tag --yes; done

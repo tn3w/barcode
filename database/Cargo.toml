@@ -7,7 +7,16 @@ publish.workspace = true
 
 [dependencies]
 anyhow.workspace = true
+chrono = { version = "0.4", default-features = false, features = ["now"] }
+itertools = "0.16"
 products.workspace = true
+rayon = "1"
+serde.workspace = true
+serde_json.workspace = true
+zstd.workspace = true
+
+[dev-dependencies]
+tempfile = "3"
 
 [lints]
 workspace = true

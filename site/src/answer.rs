@@ -1,0 +1,145 @@
+use database::{Metadata, Product};
+use products::{Field, Gtin, Source};
+use serde_json::{Map, Value, json};
+
+use crate::countries::issuing_country;
+
+const GRAMS: [(&str, f64); 5] = [
+    ("mg", 0.001),
+    ("kg", 1000.0),
+    ("lb", 453.59237),
+    ("oz", 28.349523125),
+    ("g", 1.0),
+];
+const MILLIMETERS: [(&str, f64); 5] = [
+    ("mm", 1.0),
+    ("cm", 10.0),
+    ("ft", 304.8),
+    ("in", 25.4),
+    ("m", 1000.0),
+];
+
+pub fn product(product: &Product) -> Map<String, Value> {
+    let mut answer = Map::new();
+    answer.insert("gtin".into(), product.gtin.to_string().into());
+
+    for (field, text) in &product.fields {
+        if let Some((name, value)) = field_answer(product.gtin, *field, text) {
+            answer.insert(name.into(), value);
+        }
+    }
+
+    if let Some(country) = issuing_country(product.gtin) {
+        answer.insert("issuing_country".into(), country.into());
+    }
+    answer.insert("sources".into(), json!(product.sources));
+    if let Some(website) = &product.website {
+        answer.insert("website".into(), website.as_str().into());
+    }
+    answer.insert("confidence".into(), json!(product.confidence));
+    if let Some(month) = &product.month {
+        answer.insert("month".into(), month.as_str().into());
+    }
+    answer
+}
+
+fn field_answer(gtin: Gtin, field: Field, text: &str) -> Option<(&'static str, Value)> {
+    let words = Some(Value::from(text));
+    let number = || text.parse::<f64>().ok().map(Value::from);
+
+    let (name, value) = match field {
+        Field::Name => ("name", words),
+        Field::Language => ("language", words),
+        Field::Brand => ("brand", words),
+        Field::Manufacturer => ("manufacturer", words),
+        Field::Model => ("model", words),
+        Field::Category => ("category", words),
+        Field::Quantity => ("quantity", words),
+        Field::Weight => ("weight_grams", measure(text, &GRAMS)),
+        Field::Width => ("width_millimeters", measure(text, &MILLIMETERS)),
+        Field::Height => ("height_millimeters", measure(text, &MILLIMETERS)),
+        Field::Depth => ("depth_millimeters", measure(text, &MILLIMETERS)),
+        Field::Color => ("color", words),
+        Field::Size => ("size", words),
+        Field::Material => ("material", words),
+        Field::Audience => ("audience", words),
+        Field::Origin => ("origin", words),
+        Field::Image => ("image_url", image_url(gtin, text).map(Value::from)),
+        Field::Ingredients => ("ingredients", words),
+        Field::Allergens => ("allergens", words),
+        Field::Labels => ("labels", words),
+        Field::Packaging => ("packaging", words),
+        Field::NutriScore => ("nutri_score", words),
+        Field::NovaGroup => ("nova_group", text.parse::<u8>().ok().map(Value::from)),
+        Field::EnergyKcal => ("energy_kilocalories_per_100_grams", number()),
+        Field::Fat => ("fat_grams_per_100_grams", number()),
+        Field::SaturatedFat => ("saturated_fat_grams_per_100_grams", number()),
+        Field::Carbohydrates => ("carbohydrates_grams_per_100_grams", number()),
+        Field::Sugars => ("sugars_grams_per_100_grams", number()),
+        Field::Fiber => ("fiber_grams_per_100_grams", number()),
+        Field::Proteins => ("proteins_grams_per_100_grams", number()),
+        Field::Salt => ("salt_grams_per_100_grams", number()),
+    };
+    Some((name, value?))
+}
+
+fn measure(text: &str, units: &[(&str, f64)]) -> Option<Value> {
+    let text = text.to_lowercase();
+    let (number, factor) = units
+        .iter()
+        .find_map(|(unit, factor)| Some((text.strip_suffix(unit)?.trim(), factor)))?;
+    let has_thousands = number
+        .split_once(',')
+        .is_some_and(|(_, decimals)| decimals.len() == 3);
+    if has_thousands {
+        return None;
+    }
+
+    let number: f64 = number.replace(',', ".").parse().ok()?;
+    let is_plausible = number.is_finite() && number > 0.0;
+    is_plausible.then(|| ((number * factor * 100.0).round() / 100.0).into())
+}
+
+fn image_url(gtin: Gtin, text: &str) -> Option<String> {
+    let (project, name) = text.split_once('/')?;
+    let digits = format!("{:013}", gtin.number());
+    let folders = [&digits[..3], &digits[3..6], &digits[6..9], &digits[9..]].join("/");
+    Some(format!(
+        "https://images.open{project}facts.org/images/products/{folders}/{name}.400.jpg"
+    ))
+}
+
+pub fn statistics(metadata: &Metadata) -> Value {
+    let sources: Vec<Value> = metadata
+        .products_per_source
+        .iter()
+        .map(|(source, products)| {
+            let (name, url) = attribution(*source);
+            json!({"id": source, "name": name, "url": url, "products": products})
+        })
+        .collect();
+
+    json!({
+        "products": metadata.products,
+        "built": metadata.built,
+        "license": {
+            "name": "Open Database License 1.0",
+            "url": "https://opendatacommons.org/licenses/odbl/1-0/",
+        },
+        "attribution": "Contains data from the sources listed here.",
+        "sources": sources,
+    })
+}
+
+pub fn attribution(source: Source) -> (&'static str, &'static str) {
+    match source {
+        Source::OpenFacts => (
+            "Open Food Facts and its sister projects",
+            "https://world.openfoodfacts.org",
+        ),
+        Source::Crawler => ("Websites of shops", "https://github.com/tn3w/barcode"),
+        Source::CommonCrawl => ("Common Crawl", "https://commoncrawl.org"),
+        Source::WebDataCommons => ("Web Data Commons", "https://webdatacommons.org"),
+        Source::Nudger => ("Nudger", "https://nudger.fr/opendata"),
+    }
+}

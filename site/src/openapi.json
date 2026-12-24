@@ -1,0 +1,623 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Barcode",
+    "version": "1.0.0",
+    "summary": "What is behind a barcode?",
+    "description": "Products by GTIN (EAN, UPC). Fields without a known value are left out. Name licence and sources when you use the data, see /api/stats.",
+    "license": {
+      "name": "Open Database License 1.0",
+      "url": "https://opendatacommons.org/licenses/odbl/1-0/"
+    }
+  },
+  "paths": {
+    "/api/gtin/{barcode}": {
+      "get": {
+        "operationId": "getProduct",
+        "summary": "One product",
+        "parameters": [
+          {
+            "name": "barcode",
+            "in": "path",
+            "required": true,
+            "description": "GTIN-8, UPC-A, EAN-13 or GTIN-14",
+            "schema": {
+              "type": "string",
+              "pattern": "^([0-9]{8}|[0-9]{12,14})$",
+              "examples": [
+                "4006381333931"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The product",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Product"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is wrong, for example the length or check digit of the barcode",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The product is unknown, or it is a book: those are at https://shlf.bid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/batch": {
+      "post": {
+        "operationId": "getProducts",
+        "summary": "Up to 100 products",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "One result for each barcode, in the same order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchAnswer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is wrong, for example the length or check digit of the barcode",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/prefix/{digits}": {
+      "get": {
+        "operationId": "listProducts",
+        "summary": "All products of a prefix, sorted by barcode",
+        "parameters": [
+          {
+            "name": "digits",
+            "in": "path",
+            "required": true,
+            "description": "The first 7 to 13 digits of the barcode with 13 digits. A UPC starts with a zero there.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{7,13}$",
+              "examples": [
+                "4006381"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "description": "next_cursor of the page before",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Products per page",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page, empty if no product is known",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is wrong, for example the length or check digit of the barcode",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The product is unknown, or it is a book: those are at https://shlf.bid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stats": {
+      "get": {
+        "operationId": "getStatistics",
+        "summary": "Size, date, licence and sources of the database",
+        "responses": {
+          "200": {
+            "description": "Statistics",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Statistics"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Product": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "gtin": {
+            "type": "string",
+            "description": "The barcode as printed: 8, 13 or 14 digits. 12 digits (UPC) get a leading zero.",
+            "pattern": "^([0-9]{8}|[0-9]{13,14})$",
+            "examples": [
+              "4006381333931"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "description": "Name of the product, in the language of its source"
+          },
+          "language": {
+            "type": "string",
+            "description": "ISO 639-1 code of the language of the name",
+            "pattern": "^[a-z]{2}$"
+          },
+          "brand": {
+            "type": "string",
+            "description": "Brand"
+          },
+          "manufacturer": {
+            "type": "string",
+            "description": "Manufacturer"
+          },
+          "model": {
+            "type": "string",
+            "description": "Model or number of the manufacturer"
+          },
+          "category": {
+            "type": "string",
+            "description": "Category, in the words of the source"
+          },
+          "quantity": {
+            "type": "string",
+            "description": "Content of the package as printed",
+            "examples": [
+              "6 x 33 cl"
+            ]
+          },
+          "weight_grams": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Weight in grams, usually with packaging"
+          },
+          "width_millimeters": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Width in millimeters"
+          },
+          "height_millimeters": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Height in millimeters"
+          },
+          "depth_millimeters": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Depth or length in millimeters"
+          },
+          "color": {
+            "type": "string",
+            "description": "Color"
+          },
+          "size": {
+            "type": "string",
+            "description": "Size, for example of clothing"
+          },
+          "material": {
+            "type": "string",
+            "description": "Material"
+          },
+          "audience": {
+            "type": "string",
+            "description": "Whom the product is made for"
+          },
+          "origin": {
+            "type": "string",
+            "description": "Where the product was made or comes from, as stated by the source"
+          },
+          "image_url": {
+            "type": "string",
+            "description": "Address of a picture at Open Food Facts or a sister project, licensed CC BY-SA",
+            "format": "uri"
+          },
+          "ingredients": {
+            "type": "string",
+            "description": "Ingredients, comma separated"
+          },
+          "allergens": {
+            "type": "string",
+            "description": "Allergens, comma separated"
+          },
+          "labels": {
+            "type": "string",
+            "description": "Labels such as organic, comma separated"
+          },
+          "packaging": {
+            "type": "string",
+            "description": "Packaging, comma separated"
+          },
+          "nutri_score": {
+            "type": "string",
+            "description": "Nutri-Score from a (best) to e",
+            "enum": [
+              "a",
+              "b",
+              "c",
+              "d",
+              "e"
+            ]
+          },
+          "nova_group": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "description": "Degree of processing, 1 is unprocessed, 4 is ultra-processed"
+          },
+          "energy_kilocalories_per_100_grams": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Energy in kilocalories per 100 g, or per 100 ml of a drink"
+          },
+          "fat_grams_per_100_grams": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Fat in grams per 100 g, or per 100 ml of a drink",
+            "maximum": 100
+          },
+          "saturated_fat_grams_per_100_grams": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Saturated fat in grams per 100 g, or per 100 ml of a drink",
+            "maximum": 100
+          },
+          "carbohydrates_grams_per_100_grams": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Carbohydrates in grams per 100 g, or per 100 ml of a drink",
+            "maximum": 100
+          },
+          "sugars_grams_per_100_grams": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Sugars in grams per 100 g, or per 100 ml of a drink",
+            "maximum": 100
+          },
+          "fiber_grams_per_100_grams": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Fiber in grams per 100 g, or per 100 ml of a drink",
+            "maximum": 100
+          },
+          "proteins_grams_per_100_grams": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Proteins in grams per 100 g, or per 100 ml of a drink",
+            "maximum": 100
+          },
+          "salt_grams_per_100_grams": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Salt in grams per 100 g, or per 100 ml of a drink",
+            "maximum": 100
+          },
+          "issuing_country": {
+            "type": "string",
+            "description": "Country of the GS1 organisation that issued the prefix of the barcode. This is NOT the country of origin: companies make products anywhere.",
+            "examples": [
+              "Germany"
+            ]
+          },
+          "sources": {
+            "type": "array",
+            "description": "Which sources know this barcode",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            }
+          },
+          "website": {
+            "type": "string",
+            "description": "Website that the name was found on"
+          },
+          "confidence": {
+            "type": "string",
+            "description": "high: at least two independent origins agree on the name. low: the name is missing, the barcode is one that shops give out themselves, it is stamped on unrelated products, or only one offer without a brand is known. medium: everything else.",
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "month": {
+            "type": "string",
+            "description": "Month of the newest information, year and month",
+            "pattern": "^[0-9]{4}-[0-9]{2}$"
+          }
+        },
+        "required": [
+          "gtin",
+          "sources",
+          "confidence"
+        ]
+      },
+      "Source": {
+        "type": "string",
+        "description": "nudger: offers of mostly French shops. open_facts: Open Food Facts and its sister projects. web_data_commons and common_crawl: product data in websites. crawler: websites of shops.",
+        "enum": [
+          "open_facts",
+          "crawler",
+          "common_crawl",
+          "web_data_commons",
+          "nudger"
+        ]
+      },
+      "Failure": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "What went wrong, for programs",
+            "enum": [
+              "invalid_characters",
+              "invalid_length",
+              "invalid_check_digit",
+              "invalid_prefix",
+              "invalid_cursor",
+              "invalid_request",
+              "unknown_product",
+              "unknown_page",
+              "book",
+              "internal_error"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "description": "The same for people"
+          }
+        },
+        "required": [
+          "error",
+          "message"
+        ]
+      },
+      "BatchRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "barcodes": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "barcodes"
+        ]
+      },
+      "BatchAnswer": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BatchResult"
+            }
+          }
+        },
+        "required": [
+          "results"
+        ]
+      },
+      "BatchResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "barcode": {
+            "type": "string",
+            "description": "The barcode as asked"
+          },
+          "product": {
+            "$ref": "#/components/schemas/Product"
+          },
+          "failure": {
+            "$ref": "#/components/schemas/Failure"
+          }
+        },
+        "required": [
+          "barcode"
+        ],
+        "oneOf": [
+          {
+            "required": [
+              "product"
+            ]
+          },
+          {
+            "required": [
+              "failure"
+            ]
+          }
+        ]
+      },
+      "ProductPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "prefix": {
+            "type": "string",
+            "description": "The prefix as asked"
+          },
+          "products": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/Product"
+            }
+          },
+          "next_cursor": {
+            "type": "string",
+            "description": "Send this as cursor for the next page. Missing on the last page."
+          }
+        },
+        "required": [
+          "prefix",
+          "products"
+        ]
+      },
+      "Statistics": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "products": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Number of products"
+          },
+          "built": {
+            "type": "string",
+            "description": "Day the database was built",
+            "format": "date"
+          },
+          "license": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "Name of the licence"
+              },
+              "url": {
+                "type": "string",
+                "description": "Text of the licence",
+                "format": "uri"
+              }
+            },
+            "required": [
+              "name",
+              "url"
+            ]
+          },
+          "attribution": {
+            "type": "string",
+            "description": "Note to publish together with the data"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "$ref": "#/components/schemas/Source"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Name to credit"
+                },
+                "url": {
+                  "type": "string",
+                  "description": "Address to credit",
+                  "format": "uri"
+                },
+                "products": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Products this source knows"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "url",
+                "products"
+              ]
+            }
+          }
+        },
+        "required": [
+          "products",
+          "built",
+          "license",
+          "attribution",
+          "sources"
+        ]
+      }
+    }
+  }
+}
