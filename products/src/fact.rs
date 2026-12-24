@@ -26,6 +26,7 @@ pub enum Source {
     Nudger,
     Discogs,
     OpenProductData,
+    Bnf,
 }
 
 #[derive(

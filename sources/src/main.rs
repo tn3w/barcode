@@ -1,3 +1,4 @@
+mod bnf;
 mod clean;
 mod discogs;
 mod download;
@@ -18,6 +19,7 @@ const USAGE: &str = "sources nudger <directory>
 sources open-facts <directory>
 sources discogs <directory>
 sources open-product-data <directory>
+sources bnf <directory>
 sources web-data-commons <part>/<parts> <directory>";
 
 fn main() -> Result<()> {
@@ -38,6 +40,7 @@ fn main() -> Result<()> {
                 "open-facts" => open_facts::collect,
                 "discogs" => discogs::collect,
                 "open-product-data" => open_product_data::collect,
+                "bnf" => bnf::collect,
                 _ => bail!("{USAGE}"),
             };
             let mut facts = Facts::create(Path::new(directory), kind)?;
