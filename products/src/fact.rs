@@ -28,6 +28,7 @@ pub enum Source {
     MedicalDevices,
     PriceLists,
     ClothingLabels,
+    Medicines,
     SupplementLabels,
     EnergyStar,
     EuEcolabel,

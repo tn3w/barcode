@@ -18,6 +18,7 @@ jobs:
           - medical-devices
           - price-lists
           - clothing-labels
+          - medicines
           - supplement-labels
           - energy-star
           - eu-ecolabel

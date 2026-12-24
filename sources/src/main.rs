@@ -3,6 +3,7 @@ mod download;
 mod facts;
 mod food_data_central;
 mod medical_devices;
+mod medicines;
 mod nudger;
 mod open_facts;
 mod price_lists;
@@ -23,6 +24,7 @@ sources food-data-central <directory>
 sources medical-devices <directory>
 sources price-lists <directory>
 sources clothing-labels <directory>
+sources medicines <directory>
 sources supplement-labels <directory>
 sources energy-star <directory>
 sources eu-ecolabel <directory>
@@ -53,6 +55,7 @@ fn collect(kind: &str, directory: &Path) -> Result<()> {
         "medical-devices" => medical_devices::collect,
         "price-lists" => price_lists::collect,
         "clothing-labels" => product_registers::collect_clothing_labels,
+        "medicines" => medicines::collect,
         "supplement-labels" => product_registers::collect_supplement_labels,
         "energy-star" => product_registers::collect_energy_star,
         "eu-ecolabel" => product_registers::collect_eu_ecolabel,
