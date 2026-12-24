@@ -24,6 +24,14 @@ pub enum Source {
     CommonCrawl,
     WebDataCommons,
     Nudger,
+    FoodDataCentral,
+    MedicalDevices,
+    PriceLists,
+    ClothingLabels,
+    Medicines,
+    SupplementLabels,
+    EnergyStar,
+    EuEcolabel,
 }
 
 #[derive(

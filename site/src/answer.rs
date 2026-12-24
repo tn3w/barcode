@@ -141,5 +141,31 @@ pub fn attribution(source: Source) -> (&'static str, &'static str) {
         Source::CommonCrawl => ("Common Crawl", "https://commoncrawl.org"),
         Source::WebDataCommons => ("Web Data Commons", "https://webdatacommons.org"),
         Source::Nudger => ("Nudger", "https://nudger.fr/opendata"),
+        Source::FoodDataCentral => ("USDA FoodData Central", "https://fdc.nal.usda.gov"),
+        Source::MedicalDevices => (
+            "AccessGUDID, FDA and NLM",
+            "https://accessgudid.nlm.nih.gov",
+        ),
+        Source::PriceLists => (
+            "Price lists of Serbian shops, data.gov.rs",
+            "https://data.gov.rs",
+        ),
+        Source::ClothingLabels => (
+            "Affichage environnemental des vêtements, data.gouv.fr",
+            "https://www.data.gouv.fr/datasets/6926d87a651def3a68c211ec",
+        ),
+        Source::Medicines => (
+            "Medicine registers: HIRA (Korea), ANVISA (Brazil), BDPM (France), openFDA",
+            "https://github.com/tn3w/barcode#licenses",
+        ),
+        Source::SupplementLabels => (
+            "NIH Dietary Supplement Label Database",
+            "https://dsld.od.nih.gov",
+        ),
+        Source::EnergyStar => ("ENERGY STAR", "https://data.energystar.gov"),
+        Source::EuEcolabel => (
+            "EU Ecolabel",
+            "https://data.europa.eu/data/datasets/eu-ecolabel-products",
+        ),
     }
 }

@@ -160,11 +160,19 @@ fn language_code(text: &str) -> Option<String> {
 fn quality(field: Field, source: Source) -> u8 {
     match source {
         Source::OpenFacts if is_best_in_open_facts(field) => 0,
-        Source::Crawler => 1,
-        Source::CommonCrawl => 2,
-        Source::WebDataCommons => 3,
-        Source::OpenFacts => 4,
-        Source::Nudger => 5,
+        Source::FoodDataCentral
+        | Source::MedicalDevices
+        | Source::ClothingLabels
+        | Source::Medicines
+        | Source::SupplementLabels
+        | Source::EnergyStar
+        | Source::EuEcolabel => 1,
+        Source::Crawler => 2,
+        Source::CommonCrawl => 3,
+        Source::WebDataCommons => 4,
+        Source::OpenFacts => 5,
+        Source::PriceLists => 6,
+        Source::Nudger => 7,
     }
 }
 

@@ -413,13 +413,21 @@
       },
       "Source": {
         "type": "string",
-        "description": "nudger: offers of mostly French shops. open_facts: Open Food Facts and its sister projects. web_data_commons and common_crawl: product data in websites. crawler: websites of shops.",
+        "description": "nudger: offers of mostly French shops. open_facts: Open Food Facts and its sister projects. web_data_commons and common_crawl: product data in websites. crawler: websites of shops. price_lists: Serbian shops. All others: official registers.",
         "enum": [
           "open_facts",
           "crawler",
           "common_crawl",
           "web_data_commons",
-          "nudger"
+          "nudger",
+          "food_data_central",
+          "medical_devices",
+          "price_lists",
+          "clothing_labels",
+          "medicines",
+          "supplement_labels",
+          "energy_star",
+          "eu_ecolabel"
         ]
       },
       "Failure": {

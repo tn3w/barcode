@@ -1,7 +1,19 @@
 name: sources
 on:
   workflow_dispatch:
+    inputs: &inputs
+      kinds:
+        description: Datasets as a JSON list
+        type: string
+        default: >-
+          ["nudger", "open-facts", "food-data-central", "medical-devices", "price-lists",
+          "clothing-labels", "medicines", "supplement-labels", "energy-star", "eu-ecolabel"]
+      web_data_commons:
+        description: Read Web Data Commons, which never changes
+        type: boolean
+        default: false
   workflow_call:
+    inputs: *inputs
 
 permissions:
   contents: read
@@ -11,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        kind: [nudger, open-facts]
+        kind: ${{ fromJSON(inputs.kinds) }}
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:
@@ -27,6 +39,7 @@ jobs:
           if-no-files-found: error
 
   web-data-commons:
+    if: ${{ inputs.web_data_commons }}
     strategy:
       fail-fast: false
       max-parallel: 6

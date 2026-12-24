@@ -56,3 +56,20 @@ impl Facts {
         self.writer.finish()
     }
 }
+
+#[cfg(test)]
+pub fn collected(
+    collect: impl FnOnce(&mut Facts) -> Result<u64>,
+) -> Result<BTreeMap<String, Fact>> {
+    let directory = tempfile::tempdir()?;
+    let mut facts = Facts::create(directory.path(), "test")?;
+    collect(&mut facts)?;
+    facts.finish()?;
+
+    let shards = (0..products::SHARDS).map(|shard| {
+        let path = directory.path().join(format!("{shard}/test.ndjson.zst"));
+        products::read_shard(&path)?.collect::<Result<Vec<_>>>()
+    });
+    let facts = shards.collect::<Result<Vec<_>>>()?.into_iter().flatten();
+    Ok(facts.map(|fact| (fact.gtin.to_string(), fact)).collect())
+}

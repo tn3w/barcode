@@ -210,3 +210,16 @@ async fn new_file_is_used_and_damaged_file_is_ignored() {
     assert!(store.refresh().is_err());
     assert_eq!(get(&store, &format!("/api/gtin/{PEN}")).await.0, 200);
 }
+
+#[test]
+fn description_names_every_source() {
+    let description: Value =
+        serde_json::from_str(include_str!("../src/openapi.json")).unwrap();
+    let documented = &description["components"]["schemas"]["Source"]["enum"];
+    let error = serde_json::from_str::<Source>("\"\"")
+        .unwrap_err()
+        .to_string();
+    let existing: Vec<&str> = error.split('`').skip(3).step_by(2).collect();
+
+    assert_eq!(*documented, json!(existing));
+}

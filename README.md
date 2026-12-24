@@ -21,3 +21,21 @@ The code is Apache-2.0. The database is under the
 [Nudger](https://nudger.fr/opendata), [Open Food Facts](https://world.openfoodfacts.org) and its
 sister projects, [Web Data Commons](https://webdatacommons.org) and
 [Common Crawl](https://commoncrawl.org).
+
+It also contains these official registers:
+
+| Source | Data | License |
+|---|---|---|
+| `food-data-central` | [USDA FoodData Central](https://fdc.nal.usda.gov), branded foods | [CC0 1.0](https://fdc.nal.usda.gov/api-guide/) |
+| `medical-devices` | [AccessGUDID](https://accessgudid.nlm.nih.gov), FDA and NLM, without GMDN | [CC0 1.0](https://open.fda.gov/license/) |
+| `price-lists` | Price lists of shops on [data.gov.rs](https://data.gov.rs), without the prices | [Serbian Open Data License](https://data.gov.rs/sr/terms/) |
+| `clothing-labels` | [Affichage environnemental des vêtements](https://www.data.gouv.fr/datasets/6926d87a651def3a68c211ec) | [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence) |
+| `medicines` | Korea: [HIRA standard codes](https://www.data.go.kr/data/15067462/fileData.do) | [KOGL Type 1](https://www.kogl.or.kr/info/licenseType1.do) |
+| `medicines` | Brazil: [ANVISA medicine prices](https://dados.anvisa.gov.br/dados/), without the prices | [Decree 8.777/2016](https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2016/decreto/d8777.htm) |
+| `medicines` | France: [Base de données publique des médicaments](https://base-donnees-publique.medicaments.gouv.fr/telechargement) | [Licence Ouverte](https://www.etalab.gouv.fr/licence-ouverte-open-licence) |
+| `medicines` | United States: [openFDA NDC directory](https://open.fda.gov/apis/drug/ndc/) | [CC0 1.0](https://open.fda.gov/license/) |
+| `supplement-labels` | [NIH Dietary Supplement Label Database](https://dsld.od.nih.gov) | [CC0 1.0](https://api.ods.od.nih.gov/dsld/v9/) |
+| `energy-star` | [ENERGY STAR UPC codes](https://data.energystar.gov/d/8edu-y555) | [Public domain](https://edg.epa.gov/EPA_Data_License.html) |
+| `eu-ecolabel` | [EU Ecolabel products](https://data.europa.eu/data/datasets/eu-ecolabel-products) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+
+All registers were changed: only barcodes and a few fields are taken, and texts are cleaned.
