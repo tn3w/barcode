@@ -24,6 +24,7 @@ pub enum Source {
     CommonCrawl,
     WebDataCommons,
     Nudger,
+    FoodDataCentral,
 }
 
 #[derive(

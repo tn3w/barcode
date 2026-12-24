@@ -1,6 +1,7 @@
 mod clean;
 mod download;
 mod facts;
+mod food_data_central;
 mod nudger;
 mod open_facts;
 mod web_data_commons;
@@ -14,6 +15,7 @@ use crate::facts::Facts;
 
 const USAGE: &str = "sources nudger <directory>
 sources open-facts <directory>
+sources food-data-central <directory>
 sources web-data-commons <part>/<parts> <directory>";
 
 fn main() -> Result<()> {
@@ -21,16 +23,7 @@ fn main() -> Result<()> {
     let arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
 
     match arguments[..] {
-        ["nudger", directory] => {
-            let mut facts = Facts::create(Path::new(directory), "nudger")?;
-            nudger::collect(&mut facts)?;
-            facts.finish()
-        }
-        ["open-facts", directory] => {
-            let mut facts = Facts::create(Path::new(directory), "open-facts")?;
-            open_facts::collect(&mut facts)?;
-            facts.finish()
-        }
+        [kind, directory] => collect(kind, Path::new(directory)),
         ["web-data-commons", share, directory] => {
             let (part, parts) = web_data_commons::parse_share(share)?;
             let name = format!("web-data-commons-{part}");
@@ -40,4 +33,16 @@ fn main() -> Result<()> {
         }
         _ => bail!("{USAGE}"),
     }
+}
+
+fn collect(kind: &str, directory: &Path) -> Result<()> {
+    let collect = match kind {
+        "nudger" => nudger::collect,
+        "open-facts" => open_facts::collect,
+        "food-data-central" => food_data_central::collect,
+        _ => bail!("{USAGE}"),
+    };
+    let mut facts = Facts::create(directory, kind)?;
+    collect(&mut facts)?;
+    facts.finish()
 }

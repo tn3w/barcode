@@ -8,7 +8,9 @@ use ureq::{Agent, Body, BodyReader};
 
 const USER_AGENT: &str = "barcode (+https://github.com/tn3w/barcode)";
 const ATTEMPTS: u32 = 10;
+const FEW_ATTEMPTS: u32 = 3;
 const LONGEST_WAIT: u64 = 600;
+const LARGEST_FILE: u64 = 1 << 28;
 
 pub fn agent() -> Agent {
     Agent::config_builder()
@@ -19,6 +21,23 @@ pub fn agent() -> Agent {
         .timeout_recv_body(Some(Duration::from_secs(2 * 60 * 60)))
         .build()
         .into()
+}
+
+pub fn fetch(agent: &Agent, address: &str) -> Result<Vec<u8>> {
+    let mut response = request(agent, address, 0, "", FEW_ATTEMPTS)?;
+    let body = response.body_mut().with_config().limit(LARGEST_FILE);
+    Ok(body.read_to_vec()?)
+}
+
+pub fn find_link(agent: &Agent, page: &str, start: &str, end: &str) -> Result<String> {
+    let text = String::from_utf8(fetch(agent, page)?)?;
+    let links = text.split('"');
+    let link = links
+        .filter(|link| link.starts_with(start) && link.ends_with(end))
+        .max();
+    Ok(link
+        .with_context(|| format!("no {start} on {page}"))?
+        .to_owned())
 }
 
 pub struct Download {
@@ -33,7 +52,7 @@ pub struct Download {
 
 impl Download {
     pub fn open(agent: &Agent, address: &str) -> Result<Self> {
-        let response = request(agent, address, 0, "")?;
+        let response = request(agent, address, 0, "", ATTEMPTS)?;
         let length = header(&response, "content-length")
             .and_then(|length| length.parse().ok())
             .context("download without a length")?;
@@ -57,7 +76,13 @@ impl Download {
         }
         eprintln!("{} continues at {}", self.address, self.position);
 
-        let response = request(&self.agent, &self.address, self.position, &self.version)?;
+        let response = request(
+            &self.agent,
+            &self.address,
+            self.position,
+            &self.version,
+            ATTEMPTS,
+        )?;
         self.body = response.into_body().into_reader();
         Ok(())
     }
@@ -83,8 +108,9 @@ fn request(
     address: &str,
     position: u64,
     version: &str,
+    attempts: u32,
 ) -> Result<Response<Body>> {
-    for attempt in 0..ATTEMPTS {
+    for attempt in 0..attempts {
         let mut request = agent.get(address);
 
         if position > 0 {

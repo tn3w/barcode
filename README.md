@@ -21,3 +21,11 @@ The code is Apache-2.0. The database is under the
 [Nudger](https://nudger.fr/opendata), [Open Food Facts](https://world.openfoodfacts.org) and its
 sister projects, [Web Data Commons](https://webdatacommons.org) and
 [Common Crawl](https://commoncrawl.org).
+
+It also contains these official registers:
+
+| Source | Data | License |
+|---|---|---|
+| `food-data-central` | [USDA FoodData Central](https://fdc.nal.usda.gov), branded foods | [CC0 1.0](https://fdc.nal.usda.gov/api-guide/) |
+
+All registers were changed: only barcodes and a few fields are taken, and texts are cleaned.

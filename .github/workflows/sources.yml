@@ -11,7 +11,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        kind: [nudger, open-facts]
+        kind:
+          - nudger
+          - open-facts
+          - food-data-central
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:
