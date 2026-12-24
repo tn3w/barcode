@@ -7,8 +7,20 @@ publish.workspace = true
 
 [dependencies]
 anyhow.workspace = true
+askama = "0.16"
+axum = { version = "0.8", default-features = false, features = [
+    "http1", "json", "query", "tokio",
+] }
 database.workspace = true
 products.workspace = true
+serde.workspace = true
+serde_json = { workspace = true, features = ["preserve_order"] }
+tokio = { version = "1", features = ["macros", "net", "rt", "signal", "sync", "time"] }
+
+[dev-dependencies]
+jsonschema = { version = "0.48", default-features = false }
+tempfile = "3"
+tower = { version = "0.5", features = ["util"] }
 
 [lints]
 workspace = true

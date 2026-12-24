@@ -1,0 +1,50 @@
+# database
+
+Merges facts into one small file of products, sorted by GTIN, and reads it.
+
+```sh
+database merge <facts-directory> <shard> merged/<shard>.ndjson.zst   # for each of the 64 shards
+database build merged products.db
+database check products.db 3017620422003                             # reads everything
+database metadata products.db
+```
+
+## Merging
+
+For each field, the value that most independent origins (websites, or datasets without a website)
+agree on wins, then the best source for this field (`quality` in `merge.rs`), then the newest month.
+Names agree if they share two distinctive words. The language and website belong to the chosen name.
+Image addresses are only kept in the short form of Open Facts, all others would need too much space.
+
+| Confidence | Meaning |
+|---|---|
+| high | At least two independent origins agree on the name |
+| low | No name, a code that shops give out themselves, a single offer of Nudger without a brand, or three or more origins of which at most a third agree on the name: a barcode stamped on unrelated products |
+| medium | Everything else |
+
+`build` writes brands that differ only in case in their most common spelling.
+
+## Format
+
+| Part | Content |
+|---|---|
+| Magic | `BARCODE` and the version of the format, `1` |
+| Blocks | 1024 products each, one zstd frame with the shared dictionary |
+| Dictionary | Up to 16 MiB of texts of evenly sampled products, zstd |
+| Index | For each block the distance to the first GTIN of the previous block and its length, zstd |
+| Metadata | JSON: date, counts, names of the sources and fields, zstd |
+| Footer | Compressed length of dictionary, index and metadata (`u64`, little endian), magic |
+
+Numbers are LEB128 varints, GTINs are stored without their check digit. A block has the number of
+products, then these columns:
+
+1. GTINs as distance to the previous one
+2. Months as one byte, counted from 2012-01 as 1, 0 is unknown
+3. Confidence as one byte: high, medium, low
+4. Sources as a bitmask, bit 0 is the first source in the metadata
+5. Websites, then each field in the order of the metadata: length in bytes and the values separated by
+   line breaks, or length 0 if no product of the block has one
+
+The metadata names sources and fields, so new ones do not change the format. A reader older than a
+new source or field refuses the file, so update the site before the database. Each zstd frame has a
+checksum. A lookup reads and unpacks one block. The dictionary and the index stay in memory.

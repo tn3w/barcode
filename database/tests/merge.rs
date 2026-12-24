@@ -1,0 +1,127 @@
+use database::{Confidence, Product, merge_product};
+use products::{Fact, Field, Gtin, Source};
+
+const OFFER: &[(Field, &str)] = &[(Field::Name, "Stabilo Boss pink")];
+
+fn fact(source: Source, website: &str, fields: &[(Field, &str)]) -> Fact {
+    Fact {
+        gtin: Gtin::parse("4006381333931").unwrap(),
+        source,
+        month: "2026-01".into(),
+        website: (!website.is_empty()).then(|| website.into()),
+        fields: fields
+            .iter()
+            .map(|(field, text)| (*field, (*text).into()))
+            .collect(),
+    }
+}
+
+fn text(product: &Product, field: Field) -> Option<&str> {
+    product.fields.get(&field).map(String::as_str)
+}
+
+#[test]
+fn agreement_wins_over_quality() {
+    let product = merge_product(&[
+        fact(Source::Crawler, "a.com", &[(Field::Color, "red")]),
+        fact(Source::WebDataCommons, "b.com", &[(Field::Color, "Blue")]),
+        fact(Source::Nudger, "", &[(Field::Color, "blue")]),
+    ]);
+    assert_eq!(text(&product, Field::Color), Some("Blue"));
+}
+
+#[test]
+fn same_website_counts_once() {
+    let product = merge_product(&[
+        fact(Source::Crawler, "a.com", &[(Field::Color, "red")]),
+        fact(Source::CommonCrawl, "b.com", &[(Field::Color, "blue")]),
+        fact(Source::WebDataCommons, "b.com", &[(Field::Color, "blue")]),
+    ]);
+    assert_eq!(text(&product, Field::Color), Some("red"));
+}
+
+#[test]
+fn quality_depends_on_the_field() {
+    let fields = |text| [(Field::Color, text), (Field::Sugars, text)];
+    let product = merge_product(&[
+        fact(Source::OpenFacts, "", &fields("1")),
+        fact(Source::Crawler, "a.com", &fields("2")),
+    ]);
+    assert_eq!(text(&product, Field::Sugars), Some("1"));
+    assert_eq!(text(&product, Field::Color), Some("2"));
+}
+
+#[test]
+fn newer_wins_within_a_source() {
+    let mut newer = fact(Source::Crawler, "b.com", &[(Field::Color, "blue")]);
+    newer.month = "2026-05".into();
+    let older = fact(Source::Crawler, "a.com", &[(Field::Color, "red")]);
+    let product = merge_product(&[older, newer]);
+
+    assert_eq!(text(&product, Field::Color), Some("blue"));
+    assert_eq!(product.month.as_deref(), Some("2026-05"));
+}
+
+#[test]
+fn language_and_website_belong_to_the_name() {
+    let german = [(Field::Name, "Leuchtstift"), (Field::Language, "de-DE")];
+    let french = [(Field::Name, "Surligneur"), (Field::Language, "fr")];
+    let product = merge_product(&[
+        fact(Source::CommonCrawl, "b.fr", &french),
+        fact(Source::Crawler, "a.de", &german),
+    ]);
+    assert_eq!(text(&product, Field::Name), Some("Leuchtstift"));
+    assert_eq!(text(&product, Field::Language), Some("de"));
+    assert_eq!(product.website.as_deref(), Some("a.de"));
+}
+
+#[test]
+fn implausible_values_are_dropped() {
+    let product = merge_product(&[fact(
+        Source::Crawler,
+        "a.com",
+        &[
+            (Field::Name, "Stabilo\n Boss"),
+            (Field::Brand, "stabilo boss"),
+            (Field::Language, "us"),
+            (Field::Image, "https://a.com/1.jpg"),
+            (Field::Model, "40X50CM"),
+        ],
+    )]);
+    assert_eq!(text(&product, Field::Name), Some("Stabilo Boss"));
+    assert_eq!(text(&product, Field::Brand), None);
+    assert_eq!(text(&product, Field::Language), None);
+    assert_eq!(text(&product, Field::Image), None);
+    assert_eq!(text(&product, Field::Model), None);
+    assert_eq!(text(&product, Field::Size), Some("40X50CM"));
+}
+
+#[test]
+fn independent_names_give_high_confidence() {
+    let other = [(Field::Name, "STABILO BOSS highlighter")];
+    let product = merge_product(&[
+        fact(Source::Nudger, "", OFFER),
+        fact(Source::Crawler, "a.com", &other),
+    ]);
+    assert_eq!(product.confidence, Confidence::High);
+}
+
+#[test]
+fn unrelated_names_give_low_confidence() {
+    let names = ["Garden chair", "Phone cover", "Dog food", "Red shoes"];
+    let facts: Vec<Fact> = names
+        .iter()
+        .map(|name| fact(Source::CommonCrawl, name, &[(Field::Name, name)]))
+        .collect();
+    assert_eq!(merge_product(&facts).confidence, Confidence::Low);
+}
+
+#[test]
+fn single_offer_needs_a_brand() {
+    let branded = [OFFER, &[(Field::Brand, "Stabilo")]].concat();
+    let confidence =
+        |fields| merge_product(&[fact(Source::Nudger, "", fields)]).confidence;
+
+    assert_eq!(confidence(OFFER), Confidence::Low);
+    assert_eq!(confidence(&branded), Confidence::Medium);
+}
