@@ -20,11 +20,31 @@ const CLOTHING_LABELS: Table = Table {
     ],
 };
 
+const ECOLABEL_PRODUCTS: &str = "https://publicstorage.data.env.service.ec.europa.eu/\
+                                 ecolabel/exports/most-recent-export.csv";
+const EU_ECOLABEL: Table = Table {
+    source: Source::EuEcolabel,
+    codes: &["code_value"],
+    month: Some("extract_date"),
+    fields: &[
+        (Field::Name, "product_or_service_name"),
+        (Field::Manufacturer, "company_name"),
+        (Field::Category, "group_name"),
+    ],
+};
+
 pub fn collect_clothing_labels(facts: &mut Facts) -> Result<()> {
     let agent = agent();
     let link = find_link(&agent, CLOTHING_PAGE, CLOTHING_FILES, ".csv")?;
     let reader = separated_by(b',', Download::open(&agent, &link)?);
     println!("rows: {}", CLOTHING_LABELS.read(reader, facts)?);
+    Ok(())
+}
+
+pub fn collect_eu_ecolabel(facts: &mut Facts) -> Result<()> {
+    let table = Download::open(&agent(), ECOLABEL_PRODUCTS)?;
+    let rows = EU_ECOLABEL.read(separated_by(b';', table), facts)?;
+    println!("rows: {rows}");
     Ok(())
 }
 

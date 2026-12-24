@@ -16,6 +16,7 @@ jobs:
           - open-facts
           - food-data-central
           - clothing-labels
+          - eu-ecolabel
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:

@@ -26,6 +26,7 @@ pub enum Source {
     Nudger,
     FoodDataCentral,
     ClothingLabels,
+    EuEcolabel,
 }
 
 #[derive(
