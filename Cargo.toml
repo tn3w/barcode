@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crawler", "database", "products", "site", "sources"]
+members = ["crawler", "database", "details", "products", "site", "sources"]
 
 [workspace.package]
 version = "0.1.0"

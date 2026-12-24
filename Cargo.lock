@@ -580,6 +580,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "details"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "deunicode",
+ "fastrand",
+ "products",
+ "regex",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "deunicode"
+version = "1.6.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "abd57806937c9cc163efc8ea3910e00a62e2aeb0b8119f1793a978088f8f6b04"
+
+[[package]]
 name = "displaydoc"
 version = "0.2.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
