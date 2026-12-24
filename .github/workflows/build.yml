@@ -103,8 +103,10 @@ jobs:
 
       - name: Find the companies
         continue-on-error: true
-        timeout-minutes: 30
-        run: target/release/companies products.db companies.db
+        timeout-minutes: 60
+        run: |
+          target/release/companies products.db companies.new
+          mv companies.new companies.db
 
       - name: Publish
         run: |

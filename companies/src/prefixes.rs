@@ -44,6 +44,7 @@ pub fn find_prefixes<Owner: Clone + Eq + Hash>(
         group.push(product);
     }
     divide(&group, SHORTEST, &mut prefixes);
+    prefixes.sort_by_key(|prefix| (prefix.first, prefix.last));
     Ok(prefixes)
 }
 
@@ -124,6 +125,15 @@ mod tests {
             .map(|p| (p.first, p.owner))
             .collect();
         assert_eq!(owners, [(400_638_110_000, "pen"), (400_638_120_000, "tea")]);
+    }
+
+    #[test]
+    fn sorts_prefixes_when_longer_barcodes_follow() {
+        let pens = |start: u64| (0..10).map(move |item| (start + item * 10_000, "pen"));
+        let products: Vec<_> =
+            pens(400_638_100_000).chain(pens(100_638_100_000)).collect();
+        let firsts: Vec<_> = prefixes(&products).iter().map(|p| p.first).collect();
+        assert_eq!(firsts, [100_638_100_000, 400_638_100_000]);
     }
 
     #[test]
