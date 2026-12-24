@@ -46,6 +46,10 @@ sister projects, [Common Crawl](https://commoncrawl.org) and:
 | [Open Product Data](https://github.com/ferrisoxide/brocade_sources) of 2014 | [ODbL](https://opendatacommons.org/licenses/odbl/1-0/) |
 | Films and games of the [Bibliothèque nationale de France](https://api.bnf.fr) | [Licence Ouverte](https://www.etalab.gouv.fr/licence-ouverte-open-licence/) |
 | Core data of [MusicBrainz](https://musicbrainz.org/doc/MusicBrainz_Database) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| [Universe-HTT barcode reference](https://github.com/papyrussolution/UhttBarcodeReference) of 2023 | No licence stated |
+
+The Open Database License of this database does not cover rights in the Universe-HTT barcode
+reference that we were not given.
 
 It also contains these official registers:
 

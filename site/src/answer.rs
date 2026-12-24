@@ -267,5 +267,9 @@ pub fn attribution(source: Source) -> (&'static str, &'static str) {
             "Safety Gate, European Commission",
             "https://ec.europa.eu/safety-gate-alerts",
         ),
+        Source::Uhtt => (
+            "Universe-HTT barcode reference",
+            "https://github.com/papyrussolution/UhttBarcodeReference",
+        ),
     }
 }

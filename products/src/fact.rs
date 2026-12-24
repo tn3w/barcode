@@ -39,6 +39,7 @@ pub enum Source {
     ArgentinePrices,
     SafetyGate,
     ProductRecalls,
+    Uhtt,
 }
 
 #[derive(

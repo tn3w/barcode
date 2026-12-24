@@ -19,6 +19,7 @@ mod product_registers;
 mod safety_gate;
 mod table;
 mod taxonomy;
+mod uhtt;
 
 use std::env;
 use std::path::Path;
@@ -44,7 +45,8 @@ sources bnf <directory>
 sources eu-medical-devices <directory>
 sources argentine-prices <directory>
 sources safety-gate <directory>
-sources product-recalls <directory>";
+sources product-recalls <directory>
+sources uhtt <directory>";
 
 fn main() -> Result<()> {
     let arguments: Vec<String> = env::args().skip(1).collect();
@@ -76,6 +78,7 @@ fn collect(kind: &str, directory: &Path) -> Result<()> {
         "argentine-prices" => argentine_prices::collect,
         "safety-gate" => safety_gate::collect,
         "product-recalls" => product_recalls::collect,
+        "uhtt" => uhtt::collect,
         _ => bail!("{USAGE}"),
     };
     let mut facts = Facts::create(directory, kind)?;
