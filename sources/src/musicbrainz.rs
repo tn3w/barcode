@@ -4,7 +4,7 @@ use std::io::{BufReader, Read};
 use anyhow::{Context, Result, bail};
 use bzip2::bufread::MultiBzDecoder;
 use csv::{Reader, ReaderBuilder, StringRecord};
-use products::{Field, Gtin, Source};
+use products::{Fact, Field, Gtin, Source};
 use tar::Archive;
 
 use crate::clean::{self, Skipped};
@@ -38,24 +38,22 @@ pub fn collect(facts: &mut Facts) -> Result<()> {
     let version = version.trim();
     println!("dump: {version}");
 
-    let address = format!("{DUMPS}/{version}/mbdump.tar.bz2");
-    let download = BufReader::new(Download::open(&agent, &address)?);
-    read_dump(MultiBzDecoder::new(download), facts)
+    let open = |file: &str| {
+        let download = Download::open(&agent, &format!("{DUMPS}/{version}/{file}"))?;
+        anyhow::Ok(MultiBzDecoder::new(BufReader::new(download)))
+    };
+    let known = read_dump(open("mbdump.tar.bz2")?, facts)?;
+    read_stubs(open("mbdump-cdstubs.tar.bz2")?, known, facts)
 }
 
-fn read_dump(dump: impl Read, facts: &mut Facts) -> Result<()> {
+fn read_dump(dump: impl Read, facts: &mut Facts) -> Result<HashSet<Gtin>> {
     let mut archive = Archive::new(dump);
     let mut tables = Tables::default();
 
     for file in archive.entries()? {
         let file = file?;
         let path = file.path()?.into_owned();
-        let rows = ReaderBuilder::new()
-            .delimiter(b'\t')
-            .quoting(false)
-            .has_headers(false)
-            .buffer_capacity(1 << 20)
-            .from_reader(file);
+        let rows = read_rows(file);
 
         match path.to_str() {
             Some("mbdump/artist_credit") => tables.artists = read_names(rows, 1)?,
@@ -71,6 +69,48 @@ fn read_dump(dump: impl Read, facts: &mut Facts) -> Result<()> {
         }
     }
     bail!("the dump has no labels of releases")
+}
+
+fn read_stubs(
+    dump: impl Read,
+    mut known: HashSet<Gtin>,
+    facts: &mut Facts,
+) -> Result<()> {
+    for file in Archive::new(dump).entries()? {
+        let file = file?;
+
+        if file.path()?.to_str() != Some("mbdump/release_raw") {
+            continue;
+        }
+        for row in read_rows(file).records() {
+            let row = row?;
+
+            match read_stub(&row) {
+                Ok(fact) if !known.insert(fact.gtin) => facts.skip(Skipped::Duplicate),
+                fact => facts.save(fact)?,
+            }
+        }
+        return Ok(());
+    }
+    bail!("the dump has no stubs")
+}
+
+fn read_stub(row: &StringRecord) -> Result<Fact, Skipped> {
+    let gtin = clean::product(&row[8])?;
+    let name = [text(row, 2), text(row, 1)].join(" - ");
+    let name = name.trim_start_matches(" - ").to_owned();
+    let values = [(Field::Name, name), (Field::Category, "Music > CD".into())];
+    let month = row[4].get(..7).unwrap_or_default();
+    clean::fact(gtin, Source::Musicbrainz, month, values)
+}
+
+fn read_rows(table: impl Read) -> Reader<impl Read> {
+    ReaderBuilder::new()
+        .delimiter(b'\t')
+        .quoting(false)
+        .has_headers(false)
+        .buffer_capacity(1 << 20)
+        .from_reader(table)
 }
 
 fn read_names(mut rows: Reader<impl Read>, column: usize) -> Result<Names> {
@@ -159,7 +199,8 @@ impl Tables {
         Ok(())
     }
 
-    fn save(self, facts: &mut Facts) -> Result<()> {
+    fn save(self, facts: &mut Facts) -> Result<HashSet<Gtin>> {
+        let known = self.releases.values().map(|release| release.gtin).collect();
         self.releases.into_values().try_for_each(
             |Release {
                  gtin,
@@ -168,7 +209,8 @@ impl Tables {
              }| {
                 facts.save(clean::fact(gtin, Source::Musicbrainz, &month, values))
             },
-        )
+        )?;
+        Ok(known)
     }
 }
 
@@ -180,6 +222,7 @@ mod tests {
     use tar::{Builder, Header};
 
     use super::*;
+    use crate::facts::collected;
 
     const FILES: [(&str, &str); 6] = [
         ("mbdump/artist_credit", "7\tColosseum II\t1\n"),
@@ -238,6 +281,25 @@ mod tests {
         assert_eq!(
             facts[0].fields,
             expected.map(|(field, text)| (field, text.into())).into()
+        );
+    }
+
+    #[test]
+    fn reads_unknown_stubs() {
+        let stubs = "1\tWater Sines\tZ\t2009-06-18\t2009-06-18\t0\t0\t\t634479639357\t
+2\tstrip\tkyo\t2011-05-01\t2011-05-01\t0\t0\t\t4988017063354\t
+3\tWithout\t\\N\t2011-05-01\t2011-05-01\t0\t0\t\t\\N\t\n";
+        let dump = dump(&[("mbdump/release_raw", stubs)]);
+        let known = HashSet::from([Gtin::parse("4988017063354").unwrap()]);
+        let facts = collected(|facts| {
+            read_stubs(MultiBzDecoder::new(&dump[..]), known, facts).map(|()| 1)
+        });
+
+        let facts = facts.unwrap();
+        assert_eq!(facts.len(), 1);
+        assert_eq!(
+            facts["0634479639357"].fields[&Field::Name],
+            "Z - Water Sines"
         );
     }
 
