@@ -19,5 +19,9 @@ work and publishes the finished file as a release.
 The code is Apache-2.0. The database is under the
 [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/) and contains data from
 [Nudger](https://nudger.fr/opendata), [Open Food Facts](https://world.openfoodfacts.org) and its
-sister projects, [Web Data Commons](https://webdatacommons.org) and
-[Common Crawl](https://commoncrawl.org).
+sister projects, [Web Data Commons](https://webdatacommons.org),
+[Common Crawl](https://commoncrawl.org) and:
+
+| Source | License |
+|---|---|
+| [Discogs](https://data.discogs.com) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |

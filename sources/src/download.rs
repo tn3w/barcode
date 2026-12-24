@@ -21,6 +21,18 @@ pub fn agent() -> Agent {
         .into()
 }
 
+pub fn read_text(agent: &Agent, address: &str) -> Result<String> {
+    for _ in 0..ATTEMPTS {
+        let text = request(agent, address, 0, "")?.body_mut().read_to_string();
+
+        match text {
+            Ok(text) => return Ok(text),
+            Err(error) => eprintln!("{address} breaks off: {error}"),
+        }
+    }
+    bail!("{address} breaks off too often")
+}
+
 pub struct Download {
     agent: Agent,
     address: String,
@@ -162,6 +174,13 @@ mod tests {
 
         assert_eq!(text, "0123456789");
         assert!(server.join().unwrap()[2].contains("range: bytes=5-"));
+    }
+
+    #[test]
+    fn reads_text_again_after_an_error() {
+        const TEXT: &str = "HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\ntext";
+        let (address, _server) = serve(&[BROKEN_OFF, TEXT]);
+        assert_eq!(read_text(&agent(), &address).unwrap(), "text");
     }
 
     #[test]

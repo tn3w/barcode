@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        kind: [nudger, open-facts]
+        kind: [nudger, open-facts, discogs]
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:
