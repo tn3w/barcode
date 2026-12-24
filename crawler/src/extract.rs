@@ -228,10 +228,6 @@ fn microdata(scope: ElementRef, depth: usize) -> Value {
     if depth == DEEPEST_NESTING {
         return Value::Null;
     }
-    if let Some(kind) = scope.attr("itemtype") {
-        object.insert("@type".into(), kind.into());
-    }
-
     let property_selector = selector("[itemprop]");
     let own_properties = scope
         .select(&property_selector)
@@ -245,6 +241,9 @@ fn microdata(scope: ElementRef, depth: usize) -> Value {
                 .expect("properties are lists")
                 .push(value.clone());
         }
+    }
+    if let Some(kind) = scope.attr("itemtype") {
+        object.insert("@type".into(), kind.into());
     }
     Value::Object(object)
 }
@@ -463,6 +462,17 @@ mod tests {
         assert_eq!(facts[0].fields[&Field::Name], "Red pen");
         assert_eq!(facts[0].fields[&Field::Brand], "Stabilo");
         assert_eq!(facts[0].fields[&Field::Image], "https://cdn.shop.de/1.jpg");
+    }
+
+    #[test]
+    fn survives_a_property_named_like_the_type() {
+        let facts = read(
+            r#"<div itemscope itemtype="https://schema.org/Product">
+                <meta itemprop="@type" content="Product">
+                <meta itemprop="name" content="Pen">
+                <meta itemprop="gtin13" content="4006381333931"></div>"#,
+        );
+        assert_eq!(facts[0].fields[&Field::Name], "Pen");
     }
 
     #[test]
