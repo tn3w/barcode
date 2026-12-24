@@ -1,0 +1,47 @@
+name: sources
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  dataset:
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [nudger, open-facts]
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo build --release --locked --package sources
+      - run: target/release/sources ${{ matrix.kind }} facts
+      - uses: actions/upload-artifact@v7
+        with:
+          name: facts-${{ matrix.kind }}
+          path: facts
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
+
+  web-data-commons:
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo build --release --locked --package sources
+      - run: target/release/sources web-data-commons ${{ matrix.part }}/16 facts
+      - uses: actions/upload-artifact@v7
+        with:
+          name: facts-web-data-commons-${{ matrix.part }}
+          path: facts
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
