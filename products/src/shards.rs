@@ -35,7 +35,7 @@ impl ShardWriter {
     }
 }
 
-pub fn read_shard(path: &Path) -> Result<impl Iterator<Item = Result<Fact>>> {
+pub fn read_shard(path: &Path) -> Result<impl Iterator<Item = Result<Fact>> + use<>> {
     let lines = BufReader::new(zstd::Decoder::new(File::open(path)?)?).lines();
     Ok(lines.map(|line| Ok(serde_json::from_str(&line?)?)))
 }
