@@ -139,7 +139,6 @@ pub fn attribution(source: Source) -> (&'static str, &'static str) {
         ),
         Source::Crawler => ("Websites of shops", "https://github.com/tn3w/barcode"),
         Source::CommonCrawl => ("Common Crawl", "https://commoncrawl.org"),
-        Source::WebDataCommons => ("Web Data Commons", "https://webdatacommons.org"),
         Source::Nudger => ("Nudger", "https://nudger.fr/opendata"),
         Source::FoodDataCentral => ("USDA FoodData Central", "https://fdc.nal.usda.gov"),
         Source::MedicalDevices => (

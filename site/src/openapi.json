@@ -413,12 +413,11 @@
       },
       "Source": {
         "type": "string",
-        "description": "nudger: offers of mostly French shops. open_facts: Open Food Facts and its sister projects. web_data_commons and common_crawl: product data in websites. crawler: websites of shops. price_lists: Serbian shops. discogs, musicbrainz: music. bnf: films and games. open_product_data: products of 2014. All others: official registers.",
+        "description": "nudger: offers of mostly French shops. open_facts: Open Food Facts and its sister projects. common_crawl: product data in websites. crawler: websites of shops. price_lists: Serbian shops. discogs, musicbrainz: music. bnf: films and games. open_product_data: products of 2014. All others: official registers.",
         "enum": [
           "open_facts",
           "crawler",
           "common_crawl",
-          "web_data_commons",
           "nudger",
           "food_data_central",
           "medical_devices",

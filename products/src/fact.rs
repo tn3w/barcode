@@ -22,7 +22,6 @@ pub enum Source {
     OpenFacts,
     Crawler,
     CommonCrawl,
-    WebDataCommons,
     Nudger,
     FoodDataCentral,
     MedicalDevices,

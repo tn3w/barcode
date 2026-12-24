@@ -24,7 +24,7 @@ fn text(product: &Product, field: Field) -> Option<&str> {
 fn agreement_wins_over_quality() {
     let product = merge_product(&[
         fact(Source::Crawler, "a.com", &[(Field::Color, "red")]),
-        fact(Source::WebDataCommons, "b.com", &[(Field::Color, "Blue")]),
+        fact(Source::CommonCrawl, "b.com", &[(Field::Color, "Blue")]),
         fact(Source::Nudger, "", &[(Field::Color, "blue")]),
     ]);
     assert_eq!(text(&product, Field::Color), Some("Blue"));
@@ -35,7 +35,7 @@ fn same_website_counts_once() {
     let product = merge_product(&[
         fact(Source::Crawler, "a.com", &[(Field::Color, "red")]),
         fact(Source::CommonCrawl, "b.com", &[(Field::Color, "blue")]),
-        fact(Source::WebDataCommons, "b.com", &[(Field::Color, "blue")]),
+        fact(Source::CommonCrawl, "b.com", &[(Field::Color, "blue")]),
     ]);
     assert_eq!(text(&product, Field::Color), Some("red"));
 }

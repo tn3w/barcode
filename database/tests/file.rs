@@ -18,7 +18,7 @@ fn facts() -> Vec<Fact> {
             let brand = if number % 5 == 0 { "ACME" } else { "Acme" };
             Fact {
                 gtin,
-                source: Source::WebDataCommons,
+                source: Source::CommonCrawl,
                 month: "2024-12".into(),
                 website: Some(format!("shop{}.com", number % 9)),
                 fields: BTreeMap::from([
@@ -76,7 +76,7 @@ fn file_returns_every_product() {
 
     let metadata = database.metadata();
     assert_eq!(metadata.products, COUNT);
-    assert_eq!(metadata.products_per_source[&Source::WebDataCommons], COUNT);
+    assert_eq!(metadata.products_per_source[&Source::CommonCrawl], COUNT);
 }
 
 #[test]

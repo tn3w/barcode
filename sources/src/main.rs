@@ -13,7 +13,6 @@ mod open_product_data;
 mod price_lists;
 mod product_registers;
 mod table;
-mod web_data_commons;
 
 use std::env;
 use std::path::Path;
@@ -35,8 +34,7 @@ sources eu-ecolabel <directory>
 sources discogs <directory>
 sources musicbrainz <directory>
 sources open-product-data <directory>
-sources bnf <directory>
-sources web-data-commons <part>/<parts> <directory>";
+sources bnf <directory>";
 
 fn main() -> Result<()> {
     let arguments: Vec<String> = env::args().skip(1).collect();
@@ -44,13 +42,6 @@ fn main() -> Result<()> {
 
     match arguments[..] {
         [kind, directory] => collect(kind, Path::new(directory)),
-        ["web-data-commons", share, directory] => {
-            let (part, parts) = web_data_commons::parse_share(share)?;
-            let name = format!("web-data-commons-{part}");
-            let mut facts = Facts::create(Path::new(directory), &name)?;
-            web_data_commons::collect(&mut facts, part, parts)?;
-            facts.finish()
-        }
         _ => bail!("{USAGE}"),
     }
 }

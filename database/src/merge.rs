@@ -172,11 +172,10 @@ fn quality(field: Field, source: Source) -> u8 {
         | Source::Bnf => 1,
         Source::Crawler => 2,
         Source::CommonCrawl => 3,
-        Source::WebDataCommons => 4,
-        Source::OpenFacts => 5,
-        Source::PriceLists => 6,
-        Source::Nudger => 7,
-        Source::OpenProductData => 8,
+        Source::OpenFacts => 4,
+        Source::PriceLists => 5,
+        Source::Nudger => 6,
+        Source::OpenProductData => 7,
     }
 }
 

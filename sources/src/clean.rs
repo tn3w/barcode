@@ -58,7 +58,6 @@ const LONGEST_IMAGE: usize = 500;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Skipped {
     InvalidBarcode,
-    ShopNumber,
     Book,
     StoreInternal,
     NoNameOrBrand,
