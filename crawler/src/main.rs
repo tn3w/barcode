@@ -1,7 +1,9 @@
 mod common_crawl;
+mod embedded;
 mod extract;
 mod output;
 mod pace;
+mod progress;
 mod shops;
 mod stop;
 mod text;
@@ -14,6 +16,7 @@ use clap::{Parser, Subcommand};
 
 use crate::common_crawl::CommonCrawl;
 use crate::output::Output;
+use crate::progress::Progress;
 use crate::stop::Stop;
 use crate::visits::Visits;
 
@@ -35,8 +38,9 @@ enum Command {
         #[arg(value_parser = parse_part)]
         part: (usize, usize),
         output: PathBuf,
+        progress: PathBuf,
         #[arg(long)]
-        hosts_of: Option<PathBuf>,
+        hosts: Option<PathBuf>,
     },
     Shops {
         state: PathBuf,
@@ -47,26 +51,29 @@ enum Command {
 fn main() -> Result<()> {
     let arguments = Arguments::parse();
     let stop = Stop::after(arguments.minutes)?;
+    let started = jiff::Timestamp::now().as_second();
 
     match arguments.command {
         Command::CommonCrawl {
             crawl,
             part: (part, parts),
             output,
-            hosts_of,
+            progress,
+            hosts,
         } => {
-            let kind = hosts_of.as_ref().map_or("files", |_| "hosts");
-            let output = Output::create(&output, &format!("{crawl}-{kind}-{part}"))?;
-            let common_crawl = CommonCrawl::new(&crawl, &output, &stop);
-            let result = match hosts_of {
-                Some(facts) => common_crawl.read_hosts(&facts, part, parts),
+            let kind = hosts.as_ref().map_or("files", |_| "hosts");
+            let name = format!("{crawl}-{kind}-{part}-{started}");
+            let output = Output::create(&output, &name)?;
+            let progress = Progress::open(&progress, &name)?;
+            let common_crawl = CommonCrawl::new(&crawl, &output, &progress, &stop);
+            let result = match hosts {
+                Some(hosts) => common_crawl.read_hosts(&hosts, part, parts),
                 None => common_crawl.read_files(part, parts),
             };
             output.finish()?;
             result
         }
         Command::Shops { state, output } => {
-            let started = jiff::Timestamp::now().as_second();
             let output = Output::create(&output, &format!("shops-{started}"))?;
             shops::crawl(Visits::open(&state, shops::today())?, &output, &stop);
             output.finish()

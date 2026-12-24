@@ -1,14 +1,17 @@
 use std::collections::BTreeMap;
+use std::panic::catch_unwind;
 
 use products::{Fact, Field, Gtin, Source};
 use scraper::{ElementRef, Html, Selector};
 use serde_json::{Map, Value, json};
 use url::Url;
 
+use crate::embedded::{json_products, labelled_codes};
 use crate::text;
 
-const GTIN_KEYS: [&str; 7] = [
-    "gtin13", "gtin", "gtin14", "gtin12", "gtin8", "ean", "barcode",
+pub const GTIN_KEYS: [&str; 11] = [
+    "gtin13", "gtin", "gtin14", "gtin12", "gtin8", "ean", "EAN", "ean13", "barcode",
+    "upc", "UPC",
 ];
 const PLACEHOLDER_GTINS: [&str; 4] = [
     "1234567890128",
@@ -16,18 +19,27 @@ const PLACEHOLDER_GTINS: [&str; 4] = [
     "12345670",
     "9999999999994",
 ];
-const VARIANT_KEYS: [&str; 4] = ["hasVariant", "offers", "itemOffered", "model"];
+const VARIANT_KEYS: [&str; 6] = [
+    "hasVariant",
+    "offers",
+    "itemOffered",
+    "model",
+    "variants",
+    "variations",
+];
+const OPTION_KEYS: [&str; 3] = ["option1", "options", "selectedOptions"];
 const TEXT_KEYS: [&str; 5] =
     ["name", "value", "@value", "audienceType", "suggestedGender"];
 const IMAGE_KEYS: [&str; 2] = ["contentUrl", "url"];
 const UPC_WITHOUT_ZERO: usize = 11;
 const LARGEST_GTIN_8: u64 = 99_999_999;
 const DEEPEST_NESTING: usize = 8;
+const MAX_UNCLOSED_TAGS: usize = 20_000;
 const MAX_NAMES_PER_GTIN: usize = 2;
 
 const FIELD_KEYS: [(Field, &[&str]); 16] = [
-    (Field::Name, &["name"]),
-    (Field::Brand, &["brand"]),
+    (Field::Name, &["name", "title"]),
+    (Field::Brand, &["brand", "vendor", "manufacturer_name"]),
     (Field::Manufacturer, &["manufacturer"]),
     (Field::Model, &["mpn", "model"]),
     (Field::Category, &["category"]),
@@ -40,7 +52,7 @@ const FIELD_KEYS: [(Field, &[&str]); 16] = [
     (Field::Material, &["material"]),
     (Field::Audience, &["audience"]),
     (Field::Origin, &["countryOfOrigin"]),
-    (Field::Image, &["image"]),
+    (Field::Image, &["image", "featured_image"]),
     (Field::Quantity, &["netContent"]),
 ];
 
@@ -54,6 +66,19 @@ pub struct Page<'a> {
 }
 
 pub fn extract(page: &Page) -> Vec<Fact> {
+    if is_too_nested(page.html) {
+        return Vec::new();
+    }
+    catch_unwind(|| extract_products(page)).unwrap_or_default()
+}
+
+fn is_too_nested(html: &str) -> bool {
+    let closed = html.matches("</").count();
+    let opened = html.matches('<').count() - closed;
+    opened > closed + MAX_UNCLOSED_TAGS
+}
+
+fn extract_products(page: &Page) -> Vec<Fact> {
     let document = Html::parse_document(page.html);
     let mut products = Products::new(page.url);
 
@@ -69,6 +94,21 @@ pub fn extract(page: &Page) -> Vec<Fact> {
         }
     }
 
+    let mut embedded = Products::new(page.url);
+    embedded.accepts_any_type = true;
+    for value in json_products(&document) {
+        embedded.collect(&value, &Fields::new());
+    }
+    for (gtin, names) in embedded.found {
+        products.found.entry(gtin).or_insert(names);
+    }
+    if products.found.is_empty()
+        && let [product] = &products.without_gtin[..]
+        && let [gtin] = Vec::from_iter(labelled_codes(&document))[..]
+    {
+        products.add(gtin, &product.clone());
+    }
+
     let language = document
         .root_element()
         .attr("lang")
@@ -79,12 +119,18 @@ pub fn extract(page: &Page) -> Vec<Fact> {
 struct Products<'a> {
     url: &'a Url,
     found: BTreeMap<Gtin, Vec<Fields>>,
+    without_gtin: Vec<Fields>,
+    accepts_any_type: bool,
 }
 
 impl<'a> Products<'a> {
     fn new(url: &'a Url) -> Self {
-        let found = BTreeMap::new();
-        Self { url, found }
+        Self {
+            url,
+            found: BTreeMap::new(),
+            without_gtin: Vec::new(),
+            accepts_any_type: false,
+        }
     }
 
     fn collect(&mut self, value: &Value, inherited: &Fields) {
@@ -102,13 +148,18 @@ impl<'a> Products<'a> {
     fn collect_object(&mut self, object: &Map<String, Value>, inherited: &Fields) {
         let mut fields = Fields::new();
 
-        if is_product(object) {
+        if self.accepts_any_type || is_product(object) {
             fields = self.read_fields(object);
+            name_variant(object, &mut fields, inherited);
             for (field, value) in inherited {
                 fields.entry(*field).or_insert_with(|| value.clone());
             }
-            if let Some(gtin) = find_gtin(object) {
-                self.add(gtin, &fields);
+            match find_gtin(object) {
+                Some(gtin) => self.add(gtin, &fields),
+                None if inherited.is_empty() && fields.contains_key(&Field::Name) => {
+                    self.without_gtin.push(fields.clone());
+                }
+                None => {}
             }
         }
 
@@ -205,6 +256,19 @@ impl<'a> Products<'a> {
                 }
             })
             .collect()
+    }
+}
+
+fn name_variant(object: &Map<String, Value>, fields: &mut Fields, parent: &Fields) {
+    let is_variant = OPTION_KEYS.iter().any(|key| object.contains_key(*key));
+    if object.contains_key("name") || !is_variant {
+        return;
+    }
+    let Some(variant) = fields.remove(&Field::Name) else {
+        return;
+    };
+    if let Some(product) = parent.get(&Field::Name) {
+        fields.insert(Field::Name, format!("{product} - {variant}"));
     }
 }
 
@@ -320,7 +384,7 @@ fn find_gtin(object: &Map<String, Value>) -> Option<Gtin> {
     named.or_else(from_sku)
 }
 
-fn parse_gtin(raw: &str) -> Option<Gtin> {
+pub fn parse_gtin(raw: &str) -> Option<Gtin> {
     let digits = raw.trim();
     let gtin = match digits.len() {
         UPC_WITHOUT_ZERO => Gtin::parse(&format!("0{digits}")),
@@ -465,6 +529,48 @@ mod tests {
     }
 
     #[test]
+    fn reads_shop_data_in_scripts() {
+        let facts = read(
+            r#"<script>var meta = {"product": {"title": "Shirt", "vendor": "Acme",
+                "variants": [{"title": "Red / M", "option1": "Red",
+                "barcode": "4006381333931"}, {"title": "Default Title",
+                "option1": "Default Title", "barcode": "036000291452"}]}};</script>"#,
+        );
+
+        assert_eq!(facts[0].fields[&Field::Name], "Shirt");
+        assert_eq!(facts[1].fields[&Field::Name], "Shirt - Red / M");
+        assert_eq!(facts[1].fields[&Field::Brand], "Acme");
+    }
+
+    #[test]
+    fn reads_escaped_shop_data() {
+        for html in [
+            r#"<div data-product="{&quot;name&quot;: &quot;17\&quot; TV&quot;,
+                &quot;ean13&quot;: &quot;4006381333931&quot;}"></div>"#,
+            r#"<script>push([1, "{\"name\": \"17\\\" TV\",
+                \"ean\": \"4006381333931\"}"])</script>"#,
+        ] {
+            assert_eq!(read(html)[0].fields[&Field::Name], "17\" TV");
+        }
+    }
+
+    #[test]
+    fn reads_a_labelled_code_of_the_only_product() {
+        let product =
+            r#"{"@type": "Product", "name": "Pen", "offers": {"@type": "Offer"}}"#;
+        let page = |codes: &str| {
+            read(&format!(
+                r#"<script type="application/ld+json">{product}</script>{codes}"#
+            ))
+        };
+
+        let facts = page("<th>EAN Code:</th><td>4006381333931</td>");
+        assert_eq!(facts[0].fields[&Field::Name], "Pen");
+        assert!(page("<p>Tel. 4006381333931</p>").is_empty());
+        assert!(page("EAN 4006381333931, EAN 0036000291452").is_empty());
+    }
+
+    #[test]
     fn survives_a_property_named_like_the_type() {
         let facts = read(
             r#"<div itemscope itemtype="https://schema.org/Product">
@@ -473,6 +579,11 @@ mod tests {
                 <meta itemprop="gtin13" content="4006381333931"></div>"#,
         );
         assert_eq!(facts[0].fields[&Field::Name], "Pen");
+    }
+
+    #[test]
+    fn skips_pages_that_take_minutes_to_parse() {
+        assert!(read(&"<div>".repeat(300_000)).is_empty());
     }
 
     #[test]
