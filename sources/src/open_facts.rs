@@ -202,8 +202,11 @@ fn read_lines(
         rows += 1;
         match serde_json::from_slice::<Entry>(&line) {
             Ok(mut entry) => {
-                if entry.product_name.as_ref().is_none_or(String::is_empty) {
-                    entry.product_name = name_in_any_language(&line);
+                if entry.product_name.as_ref().is_none_or(String::is_empty)
+                    && let Some((language, name)) = name_in_any_language(&line)
+                {
+                    entry.lang = Some(language);
+                    entry.product_name = Some(name);
                 }
                 facts.save(read_entry(&entry, project, taxonomies))?;
             }
@@ -220,12 +223,12 @@ fn read_lines(
     Ok(rows.into())
 }
 
-fn name_in_any_language(line: &[u8]) -> Option<String> {
+fn name_in_any_language(line: &[u8]) -> Option<(String, String)> {
     let entry: BTreeMap<String, Value> = serde_json::from_slice(line).ok()?;
     entry.into_iter().find_map(|(key, name)| {
         let language = key.strip_prefix("product_name_")?;
         let name = name.as_str().filter(|name| !name.is_empty())?;
-        (language.len() == 2).then(|| name.to_owned())
+        (language.len() == 2).then(|| (language.to_owned(), name.to_owned()))
     })
 }
 
@@ -644,7 +647,8 @@ mod tests {
     #[test]
     fn finds_names_in_other_languages() {
         let line = r#"{"product_name":"","product_name_de":"","product_name_fr":"Pain"}"#;
-        assert_eq!(name_in_any_language(line.as_bytes()).unwrap(), "Pain");
+        let (language, name) = name_in_any_language(line.as_bytes()).unwrap();
+        assert_eq!((language.as_str(), name.as_str()), ("fr", "Pain"));
     }
 
     #[test]
