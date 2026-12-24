@@ -40,6 +40,7 @@ pub enum Source {
     SafetyGate,
     ProductRecalls,
     Uhtt,
+    Pricelists,
 }
 
 #[derive(

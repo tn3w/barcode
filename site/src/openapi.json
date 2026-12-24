@@ -973,7 +973,7 @@
       },
       "Source": {
         "type": "string",
-        "description": "nudger: offers of mostly French shops. open_facts: Open Food Facts and its sister projects. common_crawl: product data in websites. crawler: websites of shops. price_lists: Serbian shops. argentine_prices: Argentine shops. safety_gate: products with an EU safety alert, which may concern a counterfeit with the barcode of the genuine product. product_recalls: product names in the French recall register, which concern single batches, so this does NOT mean that the product is unsafe. uhtt: mostly Russian names of products from before 2023-09. discogs, musicbrainz: music. bnf: films and games. open_product_data: products of 2014. All others: official registers.",
+        "description": "nudger: offers of mostly French shops. open_facts: Open Food Facts and its sister projects. common_crawl: product data in websites. crawler: websites of shops. price_lists: Serbian shops. argentine_prices: Argentine shops. safety_gate: products with an EU safety alert, which may concern a counterfeit with the barcode of the genuine product. product_recalls: product names in the French recall register, which concern single batches, so this does NOT mean that the product is unsafe. pricelists: offers of shops in many countries, collected by Pricelists.org. uhtt: mostly Russian names of products from before 2023-09. discogs, musicbrainz: music. bnf: films and games. open_product_data: products of 2014. All others: official registers.",
         "enum": [
           "open_facts",
           "crawler",
@@ -995,7 +995,8 @@
           "argentine_prices",
           "safety_gate",
           "product_recalls",
-          "uhtt"
+          "uhtt",
+          "pricelists"
         ]
       },
       "Failure": {

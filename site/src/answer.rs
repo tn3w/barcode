@@ -271,5 +271,9 @@ pub fn attribution(source: Source) -> (&'static str, &'static str) {
             "Universe-HTT barcode reference",
             "https://github.com/papyrussolution/UhttBarcodeReference",
         ),
+        Source::Pricelists => (
+            "Pricelists.org (2026). Pricelists.org Global Product Dataset",
+            "https://pricelists.org/en/datasets/global-products",
+        ),
     }
 }

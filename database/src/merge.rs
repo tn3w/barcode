@@ -192,8 +192,9 @@ fn quality(field: Field, source: Source) -> u8 {
         | Source::SafetyGate
         | Source::ProductRecalls => 5,
         Source::Nudger => 6,
-        Source::OpenProductData => 7,
-        Source::Uhtt => 8,
+        Source::Pricelists => 7,
+        Source::OpenProductData => 8,
+        Source::Uhtt => 9,
     }
 }
 

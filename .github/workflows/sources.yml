@@ -10,7 +10,7 @@ on:
           "clothing-labels", "medicines", "supplement-labels", "energy-star", "eu-ecolabel",
           "musicbrainz", "open-product-data", "bnf",
           "eu-medical-devices", "argentine-prices", "safety-gate", "product-recalls",
-          "uhtt"]
+          "uhtt", "pricelists"]
   workflow_call:
     inputs: *inputs
 

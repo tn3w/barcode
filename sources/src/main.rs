@@ -14,6 +14,7 @@ mod nutrients;
 mod open_facts;
 mod open_product_data;
 mod price_lists;
+mod pricelists;
 mod product_recalls;
 mod product_registers;
 mod safety_gate;
@@ -46,7 +47,8 @@ sources eu-medical-devices <directory>
 sources argentine-prices <directory>
 sources safety-gate <directory>
 sources product-recalls <directory>
-sources uhtt <directory>";
+sources uhtt <directory>
+sources pricelists <directory>";
 
 fn main() -> Result<()> {
     let arguments: Vec<String> = env::args().skip(1).collect();
@@ -79,6 +81,7 @@ fn collect(kind: &str, directory: &Path) -> Result<()> {
         "safety-gate" => safety_gate::collect,
         "product-recalls" => product_recalls::collect,
         "uhtt" => uhtt::collect,
+        "pricelists" => pricelists::collect,
         _ => bail!("{USAGE}"),
     };
     let mut facts = Facts::create(directory, kind)?;
