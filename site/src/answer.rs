@@ -189,5 +189,13 @@ pub fn attribution(source: Source) -> (&'static str, &'static str) {
             "EUDAMED, European Commission",
             "https://ec.europa.eu/tools/eudamed",
         ),
+        Source::ArgentinePrices => (
+            "Precios Claros - Base SEPA, Argentina",
+            "https://datos.produccion.gob.ar/dataset/sepa-precios",
+        ),
+        Source::SafetyGate => (
+            "Safety Gate, European Commission",
+            "https://ec.europa.eu/safety-gate-alerts",
+        ),
     }
 }

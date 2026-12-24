@@ -174,7 +174,7 @@ fn quality(field: Field, source: Source) -> u8 {
         Source::Crawler => 2,
         Source::CommonCrawl => 3,
         Source::OpenFacts => 4,
-        Source::PriceLists => 5,
+        Source::PriceLists | Source::ArgentinePrices | Source::SafetyGate => 5,
         Source::Nudger => 6,
         Source::OpenProductData => 7,
     }

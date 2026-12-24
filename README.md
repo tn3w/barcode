@@ -57,5 +57,7 @@ It also contains these official registers:
 | `energy-star` | [ENERGY STAR UPC codes](https://data.energystar.gov/d/8edu-y555) | [Public domain](https://edg.epa.gov/EPA_Data_License.html) |
 | `eu-ecolabel` | [EU Ecolabel products](https://data.europa.eu/data/datasets/eu-ecolabel-products) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `eu-medical-devices` | [EUDAMED UDI extract](https://developer.datalake.sante.service.ec.europa.eu), European Commission | "[Freely available for use](https://developer.datalake.sante.service.ec.europa.eu)" |
+| `argentine-prices` | Argentina: [Precios Claros, SEPA](https://datos.produccion.gob.ar/dataset/sepa-precios), from the [archive of preciazo](https://github.com/catdevnull/sepa-precios-metadata), without the prices | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `safety-gate` | [Safety Gate](https://ec.europa.eu/safety-gate-alerts), European Commission: products with a safety alert | [CC0](https://data.europa.eu/data/datasets/rapex-rapid-alert-system-non-food) |
 
 All registers were changed: only barcodes and a few fields are taken, and texts are cleaned.
