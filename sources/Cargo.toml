@@ -20,6 +20,7 @@ serde_json.workspace = true
 tar = { version = "0.4", default-features = false }
 ureq = { version = "3", default-features = false, features = ["rustls"] }
 zip = { version = "9", default-features = false, features = ["deflate"] }
+zstd.workspace = true
 
 [dev-dependencies]
 tempfile = "3"
