@@ -1,106 +1,69 @@
+use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read};
 
-use anyhow::{Context, Result};
-use csv::{ByteRecord, StringRecord};
+use anyhow::{Result, ensure};
+use chrono::DateTime;
 use flate2::bufread::MultiGzDecoder;
-use products::{Fact, Field, Gtin, Source};
+use products::{Fact, Field, Source};
 use serde::Deserialize;
+use serde_json::Value;
 use ureq::Agent;
 
 use crate::clean::{self, Skipped};
 use crate::download::{Download, agent};
 use crate::facts::Facts;
 use crate::nutrients::{self, GRAMS, MICROGRAMS, MILLIGRAMS};
-use crate::taxonomy::{Taxonomy, hyphenate};
+use crate::taxonomy::{Taxonomy, hyphenate, plain_name};
 
 const PROJECTS: [&str; 4] = ["food", "beauty", "products", "petfood"];
-const MODIFIED: [&str; 2] = ["last_modified_datetime", "last_modified_t"];
-const COLUMNS: [(Field, &[&str]); 32] = [
-    (Field::Name, &["product_name", "generic_name"]),
-    (Field::Brand, &["brands", "brands_en"]),
-    (Field::Manufacturer, &["brand_owner"]),
-    (Field::Category, &["main_category_en"]),
-    (Field::Quantity, &["quantity"]),
-    (
-        Field::Origin,
-        &[
-            "origins_en",
-            "manufacturing_places",
-            "manufacturing_places_tags",
-        ],
-    ),
-    (Field::Image, &["image_url"]),
-    (Field::Ingredients, &["ingredients_text"]),
-    (Field::Allergens, &["allergens_tags", "allergens_en"]),
-    (Field::Labels, &["labels_tags"]),
-    (Field::PackagingShapes, &["packaging_tags"]),
-    (Field::PackagingMaterials, &["packaging_tags"]),
-    (Field::NutriScore, &["nutriscore_grade"]),
-    (Field::NovaGroup, &["nova_group"]),
-    (Field::EnergyKcal, &["energy-kcal_100g"]),
-    (Field::Fat, &["fat_100g"]),
-    (Field::SaturatedFat, &["saturated-fat_100g"]),
-    (Field::Carbohydrates, &["carbohydrates_100g"]),
-    (Field::Sugars, &["sugars_100g"]),
-    (Field::Fiber, &["fiber_100g"]),
-    (Field::Proteins, &["proteins_100g"]),
-    (Field::Salt, &["salt_100g"]),
-    (Field::GenericName, &["generic_name"]),
-    (Field::CategoryId, &["main_category"]),
-    (Field::Countries, &["countries_tags"]),
-    (Field::ProducerCodes, &["emb_codes_tags"]),
-    (Field::ServingSize, &["serving_size"]),
-    (Field::NutriScorePoints, &["nutriscore_score"]),
-    (Field::GreenScore, &["environmental_score_grade"]),
-    (Field::Additives, &["additives_tags"]),
-    (Field::Traces, &["traces_tags"]),
-    (Field::IngredientAnalysis, &["ingredients_analysis_tags"]),
+const LARGEST_UNREADABLE_SHARE: f64 = 0.001;
+const MAIN_NUTRIENTS: [(Field, &str); 8] = [
+    (Field::EnergyKcal, "energy-kcal"),
+    (Field::Fat, "fat"),
+    (Field::SaturatedFat, "saturated-fat"),
+    (Field::Carbohydrates, "carbohydrates"),
+    (Field::Sugars, "sugars"),
+    (Field::Fiber, "fiber"),
+    (Field::Proteins, "proteins"),
+    (Field::Salt, "salt"),
 ];
-const ONLY_IN_ESTIMATES: &str = "water_100g";
-const MOST_DECIMALS_ON_LABELS: usize = 3;
-const NUTRIENTS: [(&str, &str, f64); 34] = [
-    ("trans_fat_grams", "trans-fat_100g", GRAMS),
-    (
-        "monounsaturated_fat_grams",
-        "monounsaturated-fat_100g",
-        GRAMS,
-    ),
-    (
-        "polyunsaturated_fat_grams",
-        "polyunsaturated-fat_100g",
-        GRAMS,
-    ),
-    ("omega_3_fat_grams", "omega-3-fat_100g", GRAMS),
-    ("starch_grams", "starch_100g", GRAMS),
-    ("polyols_grams", "polyols_100g", GRAMS),
-    ("alcohol_percent_by_volume", "alcohol_100g", GRAMS),
-    ("cholesterol_milligrams", "cholesterol_100g", MILLIGRAMS),
-    ("caffeine_milligrams", "caffeine_100g", MILLIGRAMS),
-    ("vitamin_a_micrograms", "vitamin-a_100g", MICROGRAMS),
-    ("vitamin_b1_milligrams", "vitamin-b1_100g", MILLIGRAMS),
-    ("vitamin_b2_milligrams", "vitamin-b2_100g", MILLIGRAMS),
-    ("vitamin_b3_milligrams", "vitamin-pp_100g", MILLIGRAMS),
-    ("vitamin_b5_milligrams", "pantothenic-acid_100g", MILLIGRAMS),
-    ("vitamin_b6_milligrams", "vitamin-b6_100g", MILLIGRAMS),
-    ("vitamin_b7_micrograms", "biotin_100g", MICROGRAMS),
-    ("vitamin_b9_micrograms", "vitamin-b9_100g", MICROGRAMS),
-    ("vitamin_b9_micrograms", "folates_100g", MICROGRAMS),
-    ("vitamin_b12_micrograms", "vitamin-b12_100g", MICROGRAMS),
-    ("vitamin_c_milligrams", "vitamin-c_100g", MILLIGRAMS),
-    ("vitamin_d_micrograms", "vitamin-d_100g", MICROGRAMS),
-    ("vitamin_e_milligrams", "vitamin-e_100g", MILLIGRAMS),
-    ("vitamin_k_micrograms", "vitamin-k_100g", MICROGRAMS),
-    ("calcium_milligrams", "calcium_100g", MILLIGRAMS),
-    ("chloride_milligrams", "chloride_100g", MILLIGRAMS),
-    ("copper_milligrams", "copper_100g", MILLIGRAMS),
-    ("iodine_micrograms", "iodine_100g", MICROGRAMS),
-    ("iron_milligrams", "iron_100g", MILLIGRAMS),
-    ("magnesium_milligrams", "magnesium_100g", MILLIGRAMS),
-    ("manganese_milligrams", "manganese_100g", MILLIGRAMS),
-    ("phosphorus_milligrams", "phosphorus_100g", MILLIGRAMS),
-    ("potassium_milligrams", "potassium_100g", MILLIGRAMS),
-    ("selenium_micrograms", "selenium_100g", MICROGRAMS),
-    ("zinc_milligrams", "zinc_100g", MILLIGRAMS),
+const NUTRIENTS: [(&str, &str, f64); 36] = [
+    ("trans_fat_grams", "trans-fat", GRAMS),
+    ("monounsaturated_fat_grams", "monounsaturated-fat", GRAMS),
+    ("polyunsaturated_fat_grams", "polyunsaturated-fat", GRAMS),
+    ("omega_3_fat_grams", "omega-3-fat", GRAMS),
+    ("added_sugars_grams", "added-sugars", GRAMS),
+    ("starch_grams", "starch", GRAMS),
+    ("polyols_grams", "polyols", GRAMS),
+    ("alcohol_percent_by_volume", "alcohol", GRAMS),
+    ("cholesterol_milligrams", "cholesterol", MILLIGRAMS),
+    ("choline_milligrams", "choline", MILLIGRAMS),
+    ("caffeine_milligrams", "caffeine", MILLIGRAMS),
+    ("vitamin_a_micrograms", "vitamin-a", MICROGRAMS),
+    ("vitamin_b1_milligrams", "vitamin-b1", MILLIGRAMS),
+    ("vitamin_b2_milligrams", "vitamin-b2", MILLIGRAMS),
+    ("vitamin_b3_milligrams", "vitamin-pp", MILLIGRAMS),
+    ("vitamin_b5_milligrams", "pantothenic-acid", MILLIGRAMS),
+    ("vitamin_b6_milligrams", "vitamin-b6", MILLIGRAMS),
+    ("vitamin_b7_micrograms", "biotin", MICROGRAMS),
+    ("vitamin_b9_micrograms", "vitamin-b9", MICROGRAMS),
+    ("vitamin_b9_micrograms", "folates", MICROGRAMS),
+    ("vitamin_b12_micrograms", "vitamin-b12", MICROGRAMS),
+    ("vitamin_c_milligrams", "vitamin-c", MILLIGRAMS),
+    ("vitamin_d_micrograms", "vitamin-d", MICROGRAMS),
+    ("vitamin_e_milligrams", "vitamin-e", MILLIGRAMS),
+    ("vitamin_k_micrograms", "vitamin-k", MICROGRAMS),
+    ("calcium_milligrams", "calcium", MILLIGRAMS),
+    ("chloride_milligrams", "chloride", MILLIGRAMS),
+    ("copper_milligrams", "copper", MILLIGRAMS),
+    ("iodine_micrograms", "iodine", MICROGRAMS),
+    ("iron_milligrams", "iron", MILLIGRAMS),
+    ("magnesium_milligrams", "magnesium", MILLIGRAMS),
+    ("manganese_milligrams", "manganese", MILLIGRAMS),
+    ("phosphorus_milligrams", "phosphorus", MILLIGRAMS),
+    ("potassium_milligrams", "potassium", MILLIGRAMS),
+    ("selenium_micrograms", "selenium", MICROGRAMS),
+    ("zinc_milligrams", "zinc", MILLIGRAMS),
 ];
 const ANALYSES: [(&str, &str); 9] = [
     ("en:palm-oil-free", "palm_oil=no"),
@@ -115,15 +78,70 @@ const ANALYSES: [(&str, &str); 9] = [
 ];
 const SHORTEST_PACKAGING_WORD: usize = 3;
 const EUROPEAN_MARKS: [&str; 7] = ["-EC", "-CE", "-EG", "-UE", "-EK", "-EU", "-WE"];
-const BEAUTY_LINES: &str =
-    "https://static.openbeautyfacts.org/data/openbeautyfacts-products.jsonl.gz";
 
-struct Columns {
-    code: usize,
-    modified: Vec<usize>,
-    fields: Vec<(Field, Vec<usize>)>,
-    nutrients: Vec<(&'static str, usize, f64)>,
-    estimate: Option<usize>,
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct Entry {
+    code: String,
+    last_modified_t: Option<i64>,
+    created_t: Option<i64>,
+    lang: Option<String>,
+    product_name: Option<String>,
+    generic_name: Option<String>,
+    brands: Option<String>,
+    brand_owner: Option<String>,
+    quantity: Option<String>,
+    serving_size: Option<String>,
+    manufacturing_places: Option<String>,
+    manufacturing_places_tags: Option<Vec<String>>,
+    ingredients_text: Option<String>,
+    nutriscore_grade: Option<String>,
+    nutriscore_score: Option<i32>,
+    nova_group: Option<u8>,
+    environmental_score_grade: Option<String>,
+    ecoscore_grade: Option<String>,
+    categories_tags: Option<Vec<String>>,
+    origins_tags: Option<Vec<String>>,
+    labels_tags: Option<Vec<String>>,
+    allergens_tags: Option<Vec<String>>,
+    traces_tags: Option<Vec<String>>,
+    countries_tags: Option<Vec<String>>,
+    emb_codes_tags: Option<Vec<String>>,
+    additives_tags: Option<Vec<String>>,
+    ingredients_analysis_tags: Option<Vec<String>>,
+    periods_after_opening_tags: Option<Vec<String>>,
+    packaging_tags: Option<Vec<String>>,
+    packagings: Option<Vec<Packaging>>,
+    images: Value,
+    nutrition: Option<Nutrition>,
+    nutriments: BTreeMap<String, Value>,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct Packaging {
+    shape: Option<String>,
+    material: Option<String>,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct Nutrition {
+    aggregated_set: Option<NutrientSet>,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct NutrientSet {
+    preparation: Option<String>,
+    nutrients: BTreeMap<String, Nutrient>,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct Nutrient {
+    source: Option<String>,
+    value: Option<f64>,
 }
 
 #[derive(Default)]
@@ -132,6 +150,7 @@ struct Taxonomies {
     categories: Taxonomy,
     allergens: Taxonomy,
     countries: Taxonomy,
+    origins: Taxonomy,
     shapes: Taxonomy,
     materials: Taxonomy,
 }
@@ -144,6 +163,7 @@ impl Taxonomies {
             categories: taxonomy("categories")?,
             allergens: taxonomy("allergens")?,
             countries: taxonomy("countries")?,
+            origins: taxonomy("origins")?,
             shapes: taxonomy("packaging_shapes")?,
             materials: taxonomy("packaging_materials")?,
         })
@@ -157,196 +177,273 @@ pub fn collect(facts: &mut Facts) -> Result<()> {
     for project in PROJECTS {
         let address = format!(
             "https://static.open{project}facts.org/data/\
-             en.open{project}facts.org.products.csv.gz"
+             open{project}facts-products.jsonl.gz"
         );
         let download = BufReader::new(Download::open(&agent, &address)?);
-        let table = MultiGzDecoder::new(download);
-        let rows = read_rows(table, project, &taxonomies, facts)?;
+        let lines = MultiGzDecoder::new(download);
+        let rows = read_lines(lines, project, &taxonomies, facts)?;
         println!("rows of {project}: {rows}");
-    }
-
-    let download = BufReader::new(Download::open(&agent, BEAUTY_LINES)?);
-    read_months_after_opening(MultiGzDecoder::new(download), facts)
-}
-
-#[derive(Default, Deserialize)]
-#[serde(default)]
-struct Cosmetic {
-    code: String,
-    product_name: String,
-    periods_after_opening_tags: Vec<String>,
-}
-
-fn read_months_after_opening(lines: impl Read, facts: &mut Facts) -> Result<()> {
-    for line in BufReader::with_capacity(1 << 20, lines).lines() {
-        let Ok(cosmetic) = serde_json::from_str::<Cosmetic>(&line?) else {
-            continue;
-        };
-        if let Some(fact) = read_cosmetic(&cosmetic) {
-            facts.save(fact)?;
-        }
     }
     Ok(())
 }
 
-fn read_cosmetic(cosmetic: &Cosmetic) -> Option<Result<Fact, Skipped>> {
-    let period = cosmetic.periods_after_opening_tags.first()?;
-    let months = period.strip_prefix("en:")?.strip_suffix("-months")?;
-    let values = [
-        (Field::Name, cosmetic.product_name.as_str()),
-        (Field::MonthsAfterOpening, months),
-    ];
-    let gtin = clean::product(&cosmetic.code);
-    Some(gtin.and_then(|gtin| clean::fact(gtin, Source::OpenFacts, "", values)))
-}
-
-fn read_rows(
-    table: impl Read,
+fn read_lines(
+    lines: impl Read,
     project: &str,
     taxonomies: &Taxonomies,
     facts: &mut Facts,
 ) -> Result<u64> {
-    let mut reader = csv::ReaderBuilder::new()
-        .delimiter(b'\t')
-        .flexible(true)
-        .buffer_capacity(1 << 20)
-        .from_reader(table);
-    let columns = find_columns(reader.headers()?)?;
-    let mut row = ByteRecord::new();
-    let mut rows = 0;
+    let mut reader = BufReader::with_capacity(1 << 20, lines);
+    let mut line = Vec::new();
+    let mut rows = 0_u32;
+    let mut unreadable = 0_u32;
 
-    while reader.read_byte_record(&mut row)? {
+    while reader.read_until(b'\n', &mut line)? > 0 {
         rows += 1;
-        let text = StringRecord::from_byte_record_lossy(row);
-        facts.save(read_product(&text, &columns, project, taxonomies))?;
-        row = text.into_byte_record();
+        match serde_json::from_slice::<Entry>(&line) {
+            Ok(mut entry) => {
+                if entry.product_name.as_ref().is_none_or(String::is_empty) {
+                    entry.product_name = name_in_any_language(&line);
+                }
+                facts.save(read_entry(&entry, project, taxonomies))?;
+            }
+            Err(_) => unreadable += 1,
+        }
+        line.clear();
     }
-    Ok(rows)
+    let share = f64::from(unreadable) / f64::from(rows);
+    ensure!(
+        share <= LARGEST_UNREADABLE_SHARE,
+        "unreadable: {unreadable}"
+    );
+    println!("unreadable lines: {unreadable}");
+    Ok(rows.into())
 }
 
-fn find_columns(headers: &StringRecord) -> Result<Columns> {
-    let find = |name: &str| headers.iter().position(|header| header == name);
-    let fields = COLUMNS
-        .map(|(field, names)| {
-            (field, names.iter().filter_map(|name| find(name)).collect())
-        })
-        .to_vec();
-    let nutrients = NUTRIENTS
-        .iter()
-        .filter_map(|(nutrient, name, factor)| Some((*nutrient, find(name)?, *factor)));
-
-    Ok(Columns {
-        code: find("code").context("no column code")?,
-        modified: MODIFIED.iter().filter_map(|name| find(name)).collect(),
-        fields,
-        nutrients: nutrients.collect(),
-        estimate: find(ONLY_IN_ESTIMATES),
+fn name_in_any_language(line: &[u8]) -> Option<String> {
+    let entry: BTreeMap<String, Value> = serde_json::from_slice(line).ok()?;
+    entry.into_iter().find_map(|(key, name)| {
+        let language = key.strip_prefix("product_name_")?;
+        let name = name.as_str().filter(|name| !name.is_empty())?;
+        (language.len() == 2).then(|| name.to_owned())
     })
 }
 
-fn read_product(
-    row: &StringRecord,
-    columns: &Columns,
+fn read_entry(
+    entry: &Entry,
     project: &str,
     taxonomies: &Taxonomies,
 ) -> Result<Fact, Skipped> {
-    let value = |position: usize| row.get(position).unwrap_or_default();
-    let gtin = clean::product(value(columns.code))?;
-    let month = columns
-        .modified
-        .iter()
-        .filter_map(|position| value(*position).get(..7))
-        .find(|month| month.contains('-'))
-        .unwrap_or_default();
-    let has_estimates = columns
-        .estimate
-        .is_some_and(|column| !value(column).is_empty());
+    let gtin = clean::product(&entry.code)?;
+    let known =
+        |tags, taxonomy: &Taxonomy| join(tags, |tag| Some(taxonomy.find(tag)?.into()));
+    let allergens = |tags| join(tags, |tag| allergen(tag, &taxonomies.allergens));
+    let green_score = entry.environmental_score_grade.as_ref();
+    let points = entry.nutriscore_score.map(|points| points.to_string());
+    let group = entry.nova_group.map(|group| group.to_string());
 
-    let nutrients = columns
-        .nutrients
+    let mut values = vec![
+        (
+            Field::Name,
+            first_text([&entry.product_name, &entry.generic_name]),
+        ),
+        (Field::Language, text(&entry.lang)),
+        (Field::FirstMonth, month(entry.created_t)),
+        (Field::GenericName, generic_name(entry)),
+        (Field::Brand, first_brand(&text(&entry.brands))),
+        (Field::Manufacturer, text(&entry.brand_owner)),
+        (Field::Category, category(entry, &taxonomies.categories)),
+        (
+            Field::CategoryId,
+            category_id(entry, &taxonomies.categories),
+        ),
+        (Field::Quantity, text(&entry.quantity)),
+        (Field::Origin, origin(entry, taxonomies)),
+        (Field::Image, image(entry, project).unwrap_or_default()),
+        (Field::Ingredients, text(&entry.ingredients_text)),
+        (Field::Allergens, allergens(&entry.allergens_tags)),
+        (Field::Traces, allergens(&entry.traces_tags)),
+        (Field::Labels, known(&entry.labels_tags, &taxonomies.labels)),
+        (Field::Countries, countries(entry, &taxonomies.countries)),
+        (
+            Field::ProducerCodes,
+            join(&entry.emb_codes_tags, producer_code),
+        ),
+        (
+            Field::ServingSize,
+            nutrients::serving_size(&text(&entry.serving_size)),
+        ),
+        (Field::NutriScore, text(&entry.nutriscore_grade)),
+        (Field::NutriScorePoints, points.unwrap_or_default()),
+        (Field::NovaGroup, group.unwrap_or_default()),
+        (
+            Field::GreenScore,
+            text(
+                green_score
+                    .map_or(&entry.ecoscore_grade, |_| &entry.environmental_score_grade),
+            ),
+        ),
+        (Field::Additives, additives(&entry.additives_tags)),
+        (
+            Field::IngredientAnalysis,
+            analysis(&entry.ingredients_analysis_tags),
+        ),
+        (Field::MonthsAfterOpening, months_after_opening(entry)),
+        (
+            Field::PackagingShapes,
+            packaging(entry, &taxonomies.shapes, |part| part.shape.as_deref()),
+        ),
+        (
+            Field::PackagingMaterials,
+            packaging(entry, &taxonomies.materials, |part| {
+                part.material.as_deref()
+            }),
+        ),
+    ];
+    let amounts = stated_nutrients(entry);
+    values.extend(MAIN_NUTRIENTS.map(|(field, name)| {
+        let amount = amounts.get(name).map(f64::to_string);
+        (field, amount.unwrap_or_default())
+    }));
+    let others = NUTRIENTS
         .iter()
-        .filter(|_| !has_estimates)
-        .filter_map(|(name, column, factor)| {
-            Some((*name, value(*column).parse::<f64>().ok()? * factor))
-        });
-    let nutrients = (Field::Nutrients, nutrients::list(nutrients));
+        .filter_map(|(name, key, factor)| Some((*name, amounts.get(*key)? * factor)));
+    values.push((Field::Nutrients, nutrients::list(others)));
 
-    let values = columns.fields.iter().filter_map(|(field, positions)| {
-        let mut texts = positions.iter().map(|position| value(*position));
-        let text = texts.find(|text| !text.is_empty())?;
-        let is_estimate = has_estimates && may_be_estimated(*field, text);
-        (!is_estimate)
-            .then(|| (*field, simplify(*field, text, gtin, project, taxonomies)))
+    clean::fact(
+        gtin,
+        Source::OpenFacts,
+        &month(entry.last_modified_t),
+        values,
+    )
+}
+
+fn text(text: &Option<String>) -> String {
+    text.clone().unwrap_or_default()
+}
+
+fn first_text<const COUNT: usize>(texts: [&Option<String>; COUNT]) -> String {
+    let mut texts = texts.into_iter().flatten();
+    let first = texts.find(|text| !text.is_empty());
+    first.cloned().unwrap_or_default()
+}
+
+fn month(seconds: Option<i64>) -> String {
+    let time = seconds.and_then(|seconds| DateTime::from_timestamp(seconds, 0));
+    time.map_or(String::new(), |time| {
+        let date = time.date_naive().to_string();
+        date.get(..7).unwrap_or_default().into()
+    })
+}
+
+fn stated_nutrients(entry: &Entry) -> BTreeMap<&str, f64> {
+    let set = entry.nutrition.as_ref();
+    let Some(set) = set.and_then(|nutrition| nutrition.aggregated_set.as_ref()) else {
+        return nutrients_of_old_versions(entry);
+    };
+    if set.preparation.as_deref() == Some("prepared") {
+        return BTreeMap::new();
+    }
+
+    let nutrients = set.nutrients.iter().filter_map(|(name, nutrient)| {
+        let is_estimate = nutrient.source.as_deref() == Some("estimate");
+        Some((name.as_str(), nutrient.value.filter(|_| !is_estimate)?))
     });
-    clean::fact(gtin, Source::OpenFacts, month, values.chain([nutrients]))
-        .map(remove_repeated_name)
+    nutrients.collect()
 }
 
-fn remove_repeated_name(mut fact: Fact) -> Fact {
-    if fact.fields.get(&Field::GenericName) == fact.fields.get(&Field::Name) {
-        fact.fields.remove(&Field::GenericName);
-    }
-    fact
+fn nutrients_of_old_versions(entry: &Entry) -> BTreeMap<&str, f64> {
+    let nutrients = entry.nutriments.iter().filter_map(|(key, value)| {
+        let amount = value.as_f64().or_else(|| value.as_str()?.parse().ok())?;
+        Some((key.strip_suffix("_100g")?, amount))
+    });
+    nutrients.collect()
 }
 
-fn may_be_estimated(field: Field, text: &str) -> bool {
-    let decimals = text
-        .split_once('.')
-        .map_or(0, |(_, decimals)| decimals.len());
-
-    match field {
-        Field::Fiber => true,
-        Field::EnergyKcal
-        | Field::Fat
-        | Field::SaturatedFat
-        | Field::Carbohydrates
-        | Field::Sugars
-        | Field::Proteins
-        | Field::Salt => decimals > MOST_DECIMALS_ON_LABELS,
-        _ => false,
-    }
+fn generic_name(entry: &Entry) -> String {
+    let is_new = entry.generic_name != entry.product_name;
+    text(&entry.generic_name.clone().filter(|_| is_new))
 }
 
-fn simplify(
-    field: Field,
-    text: &str,
-    gtin: Gtin,
-    project: &str,
-    taxonomies: &Taxonomies,
-) -> String {
-    let known = |taxonomy: &Taxonomy| join(text, |tag| Some(taxonomy.find(tag)?.into()));
+fn category(entry: &Entry, taxonomy: &Taxonomy) -> String {
+    let tags = entry.categories_tags.iter().flatten().rev();
+    let known = tags.clone().find_map(|tag| taxonomy.name(tag));
+    let last = tags.clone().next().map(|tag| plain_name(tag));
+    let name = known.map(str::to_owned).or(last);
+    name.filter(|name| !is_project_name(name))
+        .unwrap_or_default()
+}
 
-    match field {
-        Field::Image => shorten_image(text, gtin, project),
-        Field::Brand => first_brand(text),
-        Field::Category if is_project_name(text) => String::new(),
-        Field::Category | Field::Origin => remove_languages(text),
-        Field::CategoryId => known(&taxonomies.categories),
-        Field::Labels => known(&taxonomies.labels),
-        Field::PackagingShapes => packaging(text, &taxonomies.shapes),
-        Field::PackagingMaterials => packaging(text, &taxonomies.materials),
-        Field::Countries => join(text, |tag| {
-            let code = taxonomies.countries.find(tag)?;
-            (code.len() == 2).then(|| code.to_uppercase())
-        }),
-        Field::Allergens | Field::Traces => {
-            join(text, |tag| allergen(tag, &taxonomies.allergens))
+fn category_id(entry: &Entry, taxonomy: &Taxonomy) -> String {
+    let tags = entry.categories_tags.iter().flatten().rev();
+    let mut known = tags.filter_map(|tag| taxonomy.find(tag));
+    known.next().unwrap_or_default().to_owned()
+}
+
+fn origin(entry: &Entry, taxonomies: &Taxonomies) -> String {
+    let name = |tag: &String| {
+        let origin = taxonomies.origins.name(tag);
+        let name = origin.or_else(|| taxonomies.countries.name(tag));
+        name.map_or_else(|| plain_name(tag), str::to_owned)
+    };
+    let names = |tags: &Option<Vec<String>>| {
+        let names: Vec<String> = tags.iter().flatten().map(name).collect();
+        names.join(", ")
+    };
+    let places = remove_languages(&text(&entry.manufacturing_places));
+
+    [names(&entry.origins_tags), places]
+        .into_iter()
+        .find(|text| !text.is_empty())
+        .unwrap_or_else(|| names(&entry.manufacturing_places_tags))
+}
+
+fn countries(entry: &Entry, taxonomy: &Taxonomy) -> String {
+    join(&entry.countries_tags, |tag| {
+        let code = taxonomy.find(tag)?;
+        (code.len() == 2).then(|| code.to_uppercase())
+    })
+}
+
+fn analysis(tags: &Option<Vec<String>>) -> String {
+    join(tags, |tag| {
+        let analysis = ANALYSES.iter().find(|(name, _)| *name == tag)?;
+        Some(analysis.1.into())
+    })
+}
+
+fn months_after_opening(entry: &Entry) -> String {
+    let period = entry.periods_after_opening_tags.iter().flatten().next();
+    let months = period.and_then(|period| {
+        let period = period.strip_prefix("en:")?;
+        period.strip_suffix("-months")
+    });
+    months.unwrap_or_default().to_owned()
+}
+
+fn image(entry: &Entry, project: &str) -> Option<String> {
+    let selected = &entry.images["selected"]["front"];
+    let language = entry.lang.as_deref()?;
+    let (name, image) = match selected.as_object().filter(|images| !images.is_empty()) {
+        Some(images) => {
+            let own = images.get_key_value(language).or(images.iter().next());
+            own.map(|(language, image)| (format!("front_{language}"), image))?
         }
-        Field::ProducerCodes => join(text, producer_code),
-        Field::Additives => additives(text),
-        Field::IngredientAnalysis => join(text, |tag| {
-            let analysis = ANALYSES.iter().find(|(name, _)| *name == tag)?;
-            Some(analysis.1.into())
-        }),
-        Field::ServingSize => nutrients::serving_size(text),
-        _ => text.to_owned(),
-    }
+        None => [format!("front_{language}"), "front".to_owned()]
+            .into_iter()
+            .find_map(|name| Some((name.clone(), entry.images.get(&name)?)))?,
+    };
+    let revision = &image["rev"];
+    let revision = revision
+        .as_str()
+        .map_or(revision.to_string(), str::to_owned);
+    Some(format!("{project}/{name}.{revision}"))
 }
 
-fn join(list: &str, simplify: impl Fn(&str) -> Option<String>) -> String {
+fn join(tags: &Option<Vec<String>>, simplify: impl Fn(&str) -> Option<String>) -> String {
     let mut items: Vec<String> = Vec::new();
 
-    for item in list.split(',').filter_map(simplify) {
+    for item in tags.iter().flatten().filter_map(|tag| simplify(tag)) {
         if !items.contains(&item) {
             items.push(item);
         }
@@ -354,13 +451,21 @@ fn join(list: &str, simplify: impl Fn(&str) -> Option<String>) -> String {
     items.join(" ")
 }
 
-fn packaging(list: &str, taxonomy: &Taxonomy) -> String {
-    let words = list.split(',').map(|tag| match taxonomy.find(tag) {
-        Some(identifier) => identifier.to_owned(),
-        None => remove_language(tag).replace(['-', ' '], ","),
+fn packaging(
+    entry: &Entry,
+    taxonomy: &Taxonomy,
+    part: impl Fn(&Packaging) -> Option<&str>,
+) -> String {
+    let parts = entry.packagings.iter().flatten().filter_map(part);
+    let tags = entry.packaging_tags.iter().flatten().map(String::as_str);
+    let words = parts.chain(tags).flat_map(|tag| match taxonomy.find(tag) {
+        Some(identifier) => vec![identifier.to_owned()],
+        None => remove_language(tag)
+            .split(['-', ' '])
+            .map(str::to_owned)
+            .collect(),
     });
-    let words = words.collect::<Vec<_>>().join(",");
-    join(&words, |word| {
+    join(&Some(words.collect()), |word| {
         let is_word = word.chars().count() >= SHORTEST_PACKAGING_WORD;
         Some(taxonomy.find(word).filter(|_| is_word)?.into())
     })
@@ -382,11 +487,10 @@ fn allergen(tag: &str, taxonomy: &Taxonomy) -> Option<String> {
     })
 }
 
-fn additives(text: &str) -> String {
-    let tags: Vec<&str> = text.split(',').collect();
-    join(text, |tag| {
+fn additives(tags: &Option<Vec<String>>) -> String {
+    join(tags, |tag| {
         let number = tag.strip_prefix("en:e")?;
-        let is_group = tags.iter().any(|other| {
+        let is_group = tags.iter().flatten().any(|other| {
             let variant = other.strip_prefix(tag).unwrap_or_default();
             variant.starts_with(|letter: char| letter.is_ascii_lowercase())
         });
@@ -433,140 +537,135 @@ fn remove_language(item: &str) -> &str {
     }
 }
 
-fn shorten_image(address: &str, gtin: Gtin, project: &str) -> String {
-    let digits = format!("{:013}", gtin.number());
-    let folder = format!(
-        "https://images.open{project}facts.org/images/products/{}/{}/{}/{}/",
-        &digits[..3],
-        &digits[3..6],
-        &digits[6..9],
-        &digits[9..]
-    );
-    let name = address
-        .strip_prefix(&folder)
-        .and_then(|name| name.strip_suffix(".400.jpg"));
-
-    match name {
-        Some(name) => format!("{project}/{name}"),
-        None => address.to_owned(),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    const TABLE: &str = "\
-code\tlast_modified_datetime\tlast_modified_t\t\
-product_name\tbrands\tlabels_tags\timage_url\tsugars_100g\tcalcium_100g
-00001373\t1797502058\t2026-12-17T10:07:38Z\t\
-\"Vegetarian \"\"Bo Kho\"\"\"\tTetley, Other Inc.\t\
-en:no-gluten,de:Bio,fr:Point vert,en:organic\t\
-https://images.openfoodfacts.org/images/products/000/000/000/1373/front_en.17.400.jpg\t\
-15.385964912280702\t0.11492857";
+    const TAXONOMY: &str = r#"{
+        "en:organic":{"name":{"en":"Organic","de":"Bio"}},
+        "en:milk":{"name":{"en":"Milk","fr":"Lait"}},
+        "en:teas":{"name":{"en":"Teas"}},
+        "en:glass":{"name":{"en":"Glass","fr":"Verre"}},
+        "en:south-africa":{"name":{"en":"South Africa"},"country_code_2":{"en":"ZA"}}}"#;
 
-    const ESTIMATED: &str = "\
-code\tproduct_name\tfat_100g\tsaturated-fat_100g\tfiber_100g\tcalcium_100g\twater_100g
-3564706580671\tDessert\t2.7\t1.6123456\t0.0225\t0.1090335\t88.652975";
+    const SHAPES: &str = r#"{"en:jar":{"name":{"en":"Jar"}}}"#;
 
-    const LABELS: &str = r#"{"en:organic":{"name":{"de":"Bio"}}}"#;
-
-    fn read(table: &str) -> Fact {
-        let mut reader = csv::ReaderBuilder::new()
-            .delimiter(b'\t')
-            .from_reader(table.as_bytes());
-        let columns = find_columns(reader.headers().unwrap()).unwrap();
-        let row = reader.records().next().unwrap().unwrap();
-        let labels = Taxonomy::parse(LABELS.as_bytes()).unwrap();
+    fn read(line: &str) -> Fact {
+        let taxonomy = || Taxonomy::parse(TAXONOMY.as_bytes()).unwrap();
         let taxonomies = Taxonomies {
-            labels: labels.with_known_labels(),
-            ..Taxonomies::default()
+            labels: taxonomy().with_known_labels(),
+            categories: taxonomy(),
+            allergens: taxonomy(),
+            countries: taxonomy(),
+            origins: taxonomy(),
+            shapes: Taxonomy::parse(SHAPES.as_bytes()).unwrap(),
+            materials: taxonomy(),
         };
-        read_product(&row, &columns, "food", &taxonomies).unwrap()
+        let entry: Entry = serde_json::from_str(line).unwrap();
+        read_entry(&entry, "food", &taxonomies).unwrap()
+    }
+
+    fn fields<const COUNT: usize>(
+        fields: [(Field, &str); COUNT],
+    ) -> BTreeMap<Field, String> {
+        fields.map(|(field, text)| (field, text.into())).into()
     }
 
     #[test]
     fn reads_products() {
-        let fact = read(TABLE);
-        let expected = [
-            (Field::Name, "Vegetarian \"Bo Kho\""),
-            (Field::Brand, "Tetley"),
-            (Field::Labels, "en:no-gluten en:organic"),
-            (Field::Image, "food/front_en.17"),
-            (Field::Sugars, "15.39"),
-            (Field::Nutrients, "calcium_milligrams=115"),
-        ];
+        let fact = read(
+            r#"{"code":"00001373","last_modified_t":1797502058,"created_t":1489061370,"lang":"en",
+            "product_name":"Rooibos","generic_name":"Rooibos","brands":"Tetley, Other",
+            "categories_tags":["en:beverages","en:teas","de:Tee von hier"],
+            "origins_tags":["en:south-africa","fr:cap-nord"],"nova_group":1,
+            "labels_tags":["en:no-gluten","de:Bio","fr:Point vert"],
+            "countries_tags":["en:south-africa"],"nutriscore_score":0,
+            "packagings":[{"shape":"en:jar","material":"en:glass"}],
+            "packaging_tags":["fr:pot-en-verre","en:fresh"],
+            "images":{"selected":{"front":{"en":{"rev":"17"}}}}}"#,
+        );
         assert_eq!(fact.month, "2026-12");
         assert_eq!(
             fact.fields,
-            expected.map(|(field, text)| (field, text.into())).into()
+            fields([
+                (Field::Name, "Rooibos"),
+                (Field::Language, "en"),
+                (Field::FirstMonth, "2017-03"),
+                (Field::Brand, "Tetley"),
+                (Field::Category, "Teas"),
+                (Field::CategoryId, "en:teas"),
+                (Field::Origin, "South Africa, cap nord"),
+                (Field::NovaGroup, "1"),
+                (Field::Labels, "en:no-gluten en:organic"),
+                (Field::Countries, "ZA"),
+                (Field::NutriScorePoints, "0"),
+                (Field::PackagingShapes, "en:jar"),
+                (Field::PackagingMaterials, "en:glass"),
+                (Field::Image, "food/front_en.17"),
+            ])
         );
     }
 
     #[test]
     fn leaves_out_estimates_from_ingredients() {
-        let expected = [(Field::Name, "Dessert"), (Field::Fat, "2.7")];
-        assert_eq!(
-            read(ESTIMATED).fields,
-            expected.map(|(field, text)| (field, text.into())).into()
+        let fact = read(
+            r#"{"code":"3564706580671","product_name":"Dessert",
+            "nutrition":{"aggregated_set":{"preparation":"as_sold","nutrients":{
+                "fat":{"source":"packaging","value":2.666},
+                "calcium":{"source":"manufacturer","value":0.11492857},
+                "fiber":{"source":"estimate","value":1},
+                "water":{"source":"estimate","value":88.6}}}}}"#,
         );
+        let expected = [
+            (Field::Name, "Dessert"),
+            (Field::Fat, "2.67"),
+            (Field::Nutrients, "calcium_milligrams=115"),
+        ];
+        assert_eq!(fact.fields, fields(expected));
+    }
+
+    #[test]
+    fn reads_nutrients_and_images_of_old_versions() {
+        let fact = read(
+            r#"{"code":"3564706580671","product_name":"Dessert","lang":"fr",
+            "nutriments":{"fat":3,"fat_100g":"2.7","fat_serving":1},
+            "images":{"front_fr":{"rev":6}},"ecoscore_grade":"b"}"#,
+        );
+        let expected = [
+            (Field::Name, "Dessert"),
+            (Field::Language, "fr"),
+            (Field::Fat, "2.7"),
+            (Field::Image, "food/front_fr.6"),
+            (Field::GreenScore, "b"),
+        ];
+        assert_eq!(fact.fields, fields(expected));
+    }
+
+    #[test]
+    fn finds_names_in_other_languages() {
+        let line = r#"{"product_name":"","product_name_de":"","product_name_fr":"Pain"}"#;
+        assert_eq!(name_in_any_language(line.as_bytes()).unwrap(), "Pain");
     }
 
     #[test]
     fn simplifies_lists() {
-        let gtin = Gtin::parse("4006381333931").unwrap();
-        let list =
-            |field, text| simplify(field, text, gtin, "food", &Taxonomies::default());
-        assert_eq!(
-            list(Field::Additives, "en:e322,en:e322i,en:e14xx,en:e330"),
-            "E322i E14xx E330"
+        let fact = read(
+            r#"{"code":"4006381333931","product_name":"Brot",
+            "additives_tags":["en:e322","en:e322i","en:e14xx","en:e330"],
+            "emb_codes_tags":["fr-56-094-004-ce","fsc-c014047","emb-35068j","other"],
+            "allergens_tags":["lait","none","fr:Avoine","fr:orge-|[{","--"],
+            "ingredients_analysis_tags":["en:palm-oil-free","en:vegan-status-unknown"],
+            "periods_after_opening_tags":["en:12-months"]}"#,
         );
-        assert_eq!(
-            list(
-                Field::ProducerCodes,
-                "fr-56-094-004-ce,fsc-c014047,emb-35068j,envasador"
-            ),
-            "FR-56-094-004-EC EMB-35068J"
-        );
-        assert_eq!(
-            list(
-                Field::Allergens,
-                "milk,sesame seeds,none,fr:Avoine,fr:orge-|[{,--"
-            ),
-            "en:milk en:sesame-seeds fr:avoine"
-        );
-        assert_eq!(
-            list(
-                Field::IngredientAnalysis,
-                "en:palm-oil-free,en:vegan-status-unknown,en:vegetarian"
-            ),
-            "palm_oil=no vegetarian=yes"
-        );
-    }
-
-    #[test]
-    fn splits_packaging_into_words() {
-        let materials = r#"{"en:glass":{"name":{"en":"Glass","fr":"Verre"}}}"#;
-        let materials = Taxonomy::parse(materials.as_bytes()).unwrap();
-        let list = "fr:pot-en-verre,en:glass,en:fresh";
-        assert_eq!(packaging(list, &materials), "en:glass");
-    }
-
-    #[test]
-    fn reads_months_after_opening() {
-        let line = r#"{"code":"3600550287448","product_name":"Shampooing",
-            "periods_after_opening_tags":["en:12-months"]}"#;
-        let fact = read_cosmetic(&serde_json::from_str(line).unwrap());
-        let fact = fact.unwrap().unwrap();
-        assert_eq!(fact.fields[&Field::MonthsAfterOpening], "12");
-    }
-
-    #[test]
-    fn keeps_unknown_image_addresses() {
-        let gtin = Gtin::parse("4006381333931").unwrap();
-        let address =
-            "https://images.openfoodfacts.org/images/products/1/front_en.3.400.jpg";
-        assert_eq!(shorten_image(address, gtin, "food"), address);
+        let expected = [
+            (Field::Name, "Brot"),
+            (Field::Additives, "E322i E14xx E330"),
+            (Field::ProducerCodes, "FR-56-094-004-EC EMB-35068J"),
+            (Field::Allergens, "en:milk fr:avoine"),
+            (Field::IngredientAnalysis, "palm_oil=no"),
+            (Field::MonthsAfterOpening, "12"),
+        ];
+        assert_eq!(fact.fields, fields(expected));
     }
 
     #[test]

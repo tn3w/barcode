@@ -699,6 +699,11 @@
                 "minimum": 0,
                 "description": "Vitamin K in micrograms"
               },
+              "choline_milligrams": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Choline in milligrams"
+              },
               "calcium_milligrams": {
                 "type": "number",
                 "minimum": 0,
