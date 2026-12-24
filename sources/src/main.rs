@@ -5,6 +5,7 @@ mod food_data_central;
 mod medical_devices;
 mod nudger;
 mod open_facts;
+mod price_lists;
 mod product_registers;
 mod table;
 mod web_data_commons;
@@ -20,6 +21,7 @@ const USAGE: &str = "sources nudger <directory>
 sources open-facts <directory>
 sources food-data-central <directory>
 sources medical-devices <directory>
+sources price-lists <directory>
 sources clothing-labels <directory>
 sources supplement-labels <directory>
 sources energy-star <directory>
@@ -49,6 +51,7 @@ fn collect(kind: &str, directory: &Path) -> Result<()> {
         "open-facts" => open_facts::collect,
         "food-data-central" => food_data_central::collect,
         "medical-devices" => medical_devices::collect,
+        "price-lists" => price_lists::collect,
         "clothing-labels" => product_registers::collect_clothing_labels,
         "supplement-labels" => product_registers::collect_supplement_labels,
         "energy-star" => product_registers::collect_energy_star,

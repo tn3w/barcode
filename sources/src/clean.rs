@@ -29,7 +29,7 @@ const PLACEHOLDERS: [&str; 25] = [
     "undefined",
     "unknown",
 ];
-const BRAND_PLACEHOLDERS: [&str; 20] = [
+const BRAND_PLACEHOLDERS: [&str; 22] = [
     "autre",
     "brand",
     "divers",
@@ -40,12 +40,14 @@ const BRAND_PLACEHOLDERS: [&str; 20] = [
     "genérico",
     "générique",
     "marque générique",
+    "nema podatak",
     "no brand",
     "no name",
     "no-brand",
     "noname",
     "ohne marke",
     "other",
+    "rm nije definisana",
     "sans marque",
     "sin marca",
     "unbranded",

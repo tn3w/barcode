@@ -26,6 +26,7 @@ pub enum Source {
     Nudger,
     FoodDataCentral,
     MedicalDevices,
+    PriceLists,
     ClothingLabels,
     SupplementLabels,
     EnergyStar,
