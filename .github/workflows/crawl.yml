@@ -52,7 +52,7 @@ jobs:
 
   files:
     needs: state
-    if: ${{ github.event_name == 'schedule' || inputs.file_minutes > 0 }}
+    if: ${{ inputs.file_minutes > 0 }}
     runs-on: ubuntu-latest
     timeout-minutes: 350
     strategy:
@@ -72,7 +72,7 @@ jobs:
           mkdir progress
           mv state/finished progress
           target/release/crawler common-crawl "$CRAWL" "$PART/12" facts progress \
-            --minutes "${{ inputs.file_minutes || 15 }}"
+            --minutes "${{ inputs.file_minutes }}"
           rm progress/finished
       - run: |
           mkdir hosts
@@ -109,7 +109,7 @@ jobs:
       - run: |
           mkdir --parents found/hosts
           cat state/hosts found/hosts/* 2> /dev/null |
-            awk '{ facts[$2] += $1 } END { for (host in facts) print facts[host], host }' |
+            awk '{ sum[$2] += $1 } END { for (host in sum) print sum[host], host }' |
             sort --numeric-sort --reverse > hosts
           test -s hosts
       - uses: actions/upload-artifact@v7
@@ -120,7 +120,9 @@ jobs:
 
   hosts:
     needs: ranking
-    if: ${{ !cancelled() && needs.ranking.result == 'success' && (github.event_name == 'schedule' || inputs.host_minutes > 0) }}
+    if: >-
+      ${{ !cancelled() && needs.ranking.result == 'success' &&
+      (github.event_name == 'schedule' || inputs.host_minutes > 0) }}
     runs-on: ubuntu-latest
     timeout-minutes: 350
     strategy:
@@ -159,7 +161,7 @@ jobs:
 
   shops:
     needs: state
-    if: ${{ inputs.shop_minutes > 0 }}
+    if: ${{ github.event_name == 'schedule' || inputs.shop_minutes > 0 }}
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:
@@ -171,7 +173,7 @@ jobs:
           path: state
       - run: >-
           target/release/crawler shops state/visits facts
-          --minutes "${{ inputs.shop_minutes }}"
+          --minutes "${{ inputs.shop_minutes || 300 }}"
       - uses: actions/upload-artifact@v7
         with:
           name: facts-shops
@@ -186,7 +188,7 @@ jobs:
 
   save:
     needs: [state, files, ranking, hosts, shops]
-    if: ${{ !cancelled() && needs.state.result == 'success' }}
+    if: ${{ always() && needs.state.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write

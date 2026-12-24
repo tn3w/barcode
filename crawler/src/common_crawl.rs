@@ -112,14 +112,8 @@ impl<'a> CommonCrawl<'a> {
         workers: usize,
         work: impl Fn(&str) -> Result<usize> + Sync,
     ) -> Result<()> {
-        let name = |task: &str| format!("{} {task}", self.crawl);
-        let queue =
-            Mutex::new(tasks.filter(|task| !self.progress.is_finished(&name(task))));
+        let queue = Mutex::new(tasks.filter(|task| !self.is_finished(task)));
         let next_task = || queue.lock().expect("no worker panicked").next();
-        let finish = |task: &str| match self.stop.is_due() {
-            true => Ok(()),
-            false => self.progress.finish(&name(task)),
-        };
 
         thread::scope(|scope| {
             for _ in 0..workers {
@@ -128,7 +122,8 @@ impl<'a> CommonCrawl<'a> {
                         && let Some(task) = next_task()
                     {
                         let result = work(&task);
-                        match result.and_then(|gtins| finish(&task).map(|()| gtins)) {
+                        match result.and_then(|gtins| self.finish(&task).map(|()| gtins))
+                        {
                             Ok(gtins) => println!("{task}: {gtins} new GTINs"),
                             Err(error) => eprintln!("{task}: {error:#}"),
                         }
@@ -137,6 +132,17 @@ impl<'a> CommonCrawl<'a> {
             }
         });
         Ok(())
+    }
+
+    fn is_finished(&self, task: &str) -> bool {
+        self.progress.is_finished(&format!("{} {task}", self.crawl))
+    }
+
+    fn finish(&self, task: &str) -> Result<()> {
+        if self.stop.is_due() {
+            return Ok(());
+        }
+        self.progress.finish(&format!("{} {task}", self.crawl))
     }
 
     fn read_file(&self, path: &str) -> Result<usize> {
@@ -159,7 +165,13 @@ impl<'a> CommonCrawl<'a> {
         let mut gtins = 0;
         let mut barren_blocks = 0;
         for block in blocks {
+            let first_page = block.split('\t').next().unwrap_or_default();
+            let task = format!("{host} from {first_page}");
+            if self.is_finished(&task) {
+                continue;
+            }
             let new_gtins = self.read_block(block, index, &prefix)?;
+            self.finish(&task)?;
             gtins += new_gtins;
             barren_blocks += usize::from(new_gtins == 0);
             if self.stop.is_due() || barren_blocks == MAX_BARREN_BLOCKS {
