@@ -13,8 +13,8 @@ const HOST: &str = "https://fdc.nal.usda.gov";
 const FILES: &str = "/fdc-datasets/FoodData_Central_branded_food_json_";
 const SALT_IN_SODIUM: f64 = 2.5;
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
 struct Food {
     gtin_upc: String,
     modified_date: String,
@@ -149,5 +149,13 @@ mod tests {
                 .map(|(field, text)| (field, text.to_owned()))
                 .into()
         );
+    }
+
+    #[test]
+    fn reads_foods_without_a_date() {
+        let food = r#"{"gtinUpc":"036000291452","description":"CASTOR OIL"}"#;
+        let fact = read_food(&serde_json::from_str(food).unwrap()).unwrap();
+        assert_eq!(fact.month, "");
+        assert_eq!(fact.fields[&Field::Name], "CASTOR OIL");
     }
 }
