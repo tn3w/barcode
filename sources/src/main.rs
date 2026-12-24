@@ -2,6 +2,7 @@ mod bnf;
 mod clean;
 mod discogs;
 mod download;
+mod eu_medical_devices;
 mod facts;
 mod food_data_central;
 mod medical_devices;
@@ -34,7 +35,8 @@ sources eu-ecolabel <directory>
 sources discogs <directory>
 sources musicbrainz <directory>
 sources open-product-data <directory>
-sources bnf <directory>";
+sources bnf <directory>
+sources eu-medical-devices <directory>";
 
 fn main() -> Result<()> {
     let arguments: Vec<String> = env::args().skip(1).collect();
@@ -62,6 +64,7 @@ fn collect(kind: &str, directory: &Path) -> Result<()> {
         "musicbrainz" => musicbrainz::collect,
         "open-product-data" => open_product_data::collect,
         "bnf" => bnf::collect,
+        "eu-medical-devices" => eu_medical_devices::collect,
         _ => bail!("{USAGE}"),
     };
     let mut facts = Facts::create(directory, kind)?;

@@ -169,7 +169,8 @@ fn quality(field: Field, source: Source) -> u8 {
         | Source::EuEcolabel
         | Source::Discogs
         | Source::Musicbrainz
-        | Source::Bnf => 1,
+        | Source::Bnf
+        | Source::EuMedicalDevices => 1,
         Source::Crawler => 2,
         Source::CommonCrawl => 3,
         Source::OpenFacts => 4,

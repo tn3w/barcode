@@ -8,7 +8,8 @@ on:
         default: >-
           ["nudger", "open-facts", "food-data-central", "medical-devices", "price-lists",
           "clothing-labels", "medicines", "supplement-labels", "energy-star", "eu-ecolabel",
-          "discogs", "musicbrainz", "open-product-data", "bnf"]
+          "discogs", "musicbrainz", "open-product-data", "bnf",
+          "eu-medical-devices"]
   workflow_call:
     inputs: *inputs
 

@@ -35,6 +35,7 @@ pub enum Source {
     OpenProductData,
     Bnf,
     Musicbrainz,
+    EuMedicalDevices,
 }
 
 #[derive(
