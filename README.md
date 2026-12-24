@@ -38,5 +38,6 @@ It also contains these official registers:
 | `supplement-labels` | [NIH Dietary Supplement Label Database](https://dsld.od.nih.gov) | [CC0 1.0](https://api.ods.od.nih.gov/dsld/v9/) |
 | `energy-star` | [ENERGY STAR UPC codes](https://data.energystar.gov/d/8edu-y555) | [Public domain](https://edg.epa.gov/EPA_Data_License.html) |
 | `eu-ecolabel` | [EU Ecolabel products](https://data.europa.eu/data/datasets/eu-ecolabel-products) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `eu-medical-devices` | [EUDAMED UDI extract](https://developer.datalake.sante.service.ec.europa.eu), European Commission | [CC BY 4.0](https://commission.europa.eu/legal-notice_en) |
 
 All registers were changed: only barcodes and a few fields are taken, and texts are cleaned.

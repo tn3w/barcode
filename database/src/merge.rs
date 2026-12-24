@@ -166,7 +166,8 @@ fn quality(field: Field, source: Source) -> u8 {
         | Source::Medicines
         | Source::SupplementLabels
         | Source::EnergyStar
-        | Source::EuEcolabel => 1,
+        | Source::EuEcolabel
+        | Source::EuMedicalDevices => 1,
         Source::Crawler => 2,
         Source::CommonCrawl => 3,
         Source::WebDataCommons => 4,

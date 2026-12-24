@@ -32,6 +32,7 @@ pub enum Source {
     SupplementLabels,
     EnergyStar,
     EuEcolabel,
+    EuMedicalDevices,
 }
 
 #[derive(

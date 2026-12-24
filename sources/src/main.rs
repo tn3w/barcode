@@ -1,5 +1,6 @@
 mod clean;
 mod download;
+mod eu_medical_devices;
 mod facts;
 mod food_data_central;
 mod medical_devices;
@@ -28,6 +29,7 @@ sources medicines <directory>
 sources supplement-labels <directory>
 sources energy-star <directory>
 sources eu-ecolabel <directory>
+sources eu-medical-devices <directory>
 sources web-data-commons <part>/<parts> <directory>";
 
 fn main() -> Result<()> {
@@ -59,6 +61,7 @@ fn collect(kind: &str, directory: &Path) -> Result<()> {
         "supplement-labels" => product_registers::collect_supplement_labels,
         "energy-star" => product_registers::collect_energy_star,
         "eu-ecolabel" => product_registers::collect_eu_ecolabel,
+        "eu-medical-devices" => eu_medical_devices::collect,
         _ => bail!("{USAGE}"),
     };
     let mut facts = Facts::create(directory, kind)?;

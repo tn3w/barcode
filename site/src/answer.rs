@@ -168,5 +168,9 @@ pub fn attribution(source: Source) -> (&'static str, &'static str) {
             "EU Ecolabel",
             "https://data.europa.eu/data/datasets/eu-ecolabel-products",
         ),
+        Source::EuMedicalDevices => (
+            "EUDAMED, European Commission",
+            "https://ec.europa.eu/tools/eudamed",
+        ),
     }
 }

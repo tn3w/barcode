@@ -427,7 +427,8 @@
           "medicines",
           "supplement_labels",
           "energy_star",
-          "eu_ecolabel"
+          "eu_ecolabel",
+          "eu_medical_devices"
         ]
       },
       "Failure": {
