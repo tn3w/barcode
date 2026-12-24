@@ -52,6 +52,17 @@ fn quality_depends_on_the_field() {
 }
 
 #[test]
+fn lists_are_joined() {
+    let nutrients = |text| [(Field::Labels, text), (Field::Nutrients, text)];
+    let product = merge_product(&[
+        fact(Source::FoodDataCentral, "", &nutrients("b=2 c=3")),
+        fact(Source::OpenFacts, "", &nutrients("a=1 b=1")),
+    ]);
+    assert_eq!(text(&product, Field::Labels), Some("a=1 b=1 c=3"));
+    assert_eq!(text(&product, Field::Nutrients), Some("a=1 b=1 c=3"));
+}
+
+#[test]
 fn newer_wins_within_a_source() {
     let mut newer = fact(Source::Crawler, "b.com", &[(Field::Color, "blue")]);
     newer.month = "2026-05".into();

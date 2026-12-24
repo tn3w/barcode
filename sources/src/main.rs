@@ -8,11 +8,14 @@ mod medical_devices;
 mod medicines;
 mod musicbrainz;
 mod nudger;
+mod nutrients;
 mod open_facts;
 mod open_product_data;
 mod price_lists;
+mod product_recalls;
 mod product_registers;
 mod table;
+mod taxonomy;
 
 use std::env;
 use std::path::Path;
@@ -34,7 +37,8 @@ sources eu-ecolabel <directory>
 sources discogs <directory>
 sources musicbrainz <directory>
 sources open-product-data <directory>
-sources bnf <directory>";
+sources bnf <directory>
+sources product-recalls <directory>";
 
 fn main() -> Result<()> {
     let arguments: Vec<String> = env::args().skip(1).collect();
@@ -62,6 +66,7 @@ fn collect(kind: &str, directory: &Path) -> Result<()> {
         "musicbrainz" => musicbrainz::collect,
         "open-product-data" => open_product_data::collect,
         "bnf" => bnf::collect,
+        "product-recalls" => product_recalls::collect,
         _ => bail!("{USAGE}"),
     };
     let mut facts = Facts::create(directory, kind)?;

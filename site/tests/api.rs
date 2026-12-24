@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use axum::body::{Body, to_bytes};
 use axum::http::Request;
-use products::{Fact, Field, Gtin, ShardWriter, Source};
+use products::{Fact, Field, Gtin, LABELS, ShardWriter, Source};
 use serde_json::{Value, json};
 use site::{Store, router};
 use tempfile::TempDir;
@@ -28,6 +28,19 @@ fn fact(barcode: &str, name: &str) -> Fact {
             (Field::NutriScore, "a".into()),
             (Field::NovaGroup, "4".into()),
             (Field::Sugars, "1.5".into()),
+            (Field::EnergyKcal, "100".into()),
+            (Field::Salt, "1".into()),
+            (Field::Labels, "en:eu-organic en:halal en:de-oko-999".into()),
+            (Field::Allergens, "en:milk en:soybeans".into()),
+            (Field::Additives, "E322i E14xx".into()),
+            (Field::Countries, "DE AT".into()),
+            (
+                Field::Nutrients,
+                "calcium_milligrams=115 alcohol_percent_by_volume=0.5".into(),
+            ),
+            (Field::IngredientAnalysis, "palm_oil=no vegan=maybe".into()),
+            (Field::NutriScorePoints, "-3".into()),
+            (Field::MonthsAfterOpening, "12".into()),
         ]),
     }
 }
@@ -100,7 +113,31 @@ async fn answers_match_their_description() {
             "image_url": format!("{folder}/front_en.17.400.jpg"),
             "nutri_score": "a",
             "nova_group": 4,
+            "energy_kilocalories_per_100_grams": 100.0,
             "sugars_grams_per_100_grams": 1.5,
+            "salt_grams_per_100_grams": 1.0,
+            "energy_kilojoules_per_100_grams": 418.4,
+            "sodium_grams_per_100_grams": 0.4,
+            "labels": [
+                {
+                    "id": "en:eu-organic",
+                    "name": "EU Organic",
+                    "kind": "organic",
+                    "region": "European Union",
+                },
+                {"id": "en:halal", "name": "Halal", "kind": "diet"},
+                {"id": "en:de-oko-999"},
+            ],
+            "allergens": ["en:milk", "en:soybeans"],
+            "additives": ["E322i", "E14xx"],
+            "countries": ["DE", "AT"],
+            "nutrients_per_100_grams": {
+                "calcium_milligrams": 115.0,
+                "alcohol_percent_by_volume": 0.5,
+            },
+            "ingredient_analysis": {"palm_oil": "no", "vegan": "maybe"},
+            "nutri_score_points": -3,
+            "months_after_opening": 12,
             "issuing_country": "Germany",
             "sources": ["open_facts"],
             "confidence": "medium",
@@ -187,6 +224,9 @@ async fn pages_escape_data() {
     assert_eq!(status, 200);
     assert!(!page.contains("<script>") && page.contains("script"));
 
+    assert!(page.contains("EU Organic, Halal, en:de-oko-999"));
+    assert!(page.contains("calcium milligrams: 115"));
+
     let (status, cache, page) = get(&store, "/96385074").await;
     assert_eq!((status, cache.as_str()), (404, "no-store"));
     assert!(page.contains("No product is known"));
@@ -222,4 +262,16 @@ fn description_names_every_source() {
     let existing: Vec<&str> = error.split('`').skip(3).step_by(2).collect();
 
     assert_eq!(*documented, json!(existing));
+}
+
+#[test]
+fn description_names_every_kind_of_label() {
+    let description: Value =
+        serde_json::from_str(include_str!("../src/openapi.json")).unwrap();
+    let label = &description["components"]["schemas"]["Label"];
+    let documented = label["properties"]["kind"]["enum"].as_array().unwrap();
+
+    for (identifier, label) in LABELS.iter() {
+        assert!(documented.contains(&json!(label.kind)), "{identifier}");
+    }
 }

@@ -1,5 +1,5 @@
 use database::{Metadata, Product};
-use products::{Field, Gtin, Source};
+use products::{Field, Gtin, LABELS, Source};
 use serde_json::{Map, Value, json};
 
 use crate::countries::issuing_country;
@@ -18,6 +18,18 @@ const MILLIMETERS: [(&str, f64); 5] = [
     ("in", 25.4),
     ("m", 1000.0),
 ];
+const CALCULATED: [(&str, &str, f64); 2] = [
+    (
+        "energy_kilojoules_per_100_grams",
+        "energy_kilocalories_per_100_grams",
+        4.184,
+    ),
+    (
+        "sodium_grams_per_100_grams",
+        "salt_grams_per_100_grams",
+        0.4,
+    ),
+];
 
 pub fn product(product: &Product) -> Map<String, Value> {
     let mut answer = Map::new();
@@ -26,6 +38,12 @@ pub fn product(product: &Product) -> Map<String, Value> {
     for (field, text) in &product.fields {
         if let Some((name, value)) = field_answer(product.gtin, *field, text) {
             answer.insert(name.into(), value);
+        }
+    }
+
+    for (name, origin, factor) in CALCULATED {
+        if let Some(amount) = answer.get(origin).and_then(Value::as_f64) {
+            answer.insert(name.into(), round(amount * factor).into());
         }
     }
 
@@ -46,6 +64,8 @@ pub fn product(product: &Product) -> Map<String, Value> {
 fn field_answer(gtin: Gtin, field: Field, text: &str) -> Option<(&'static str, Value)> {
     let words = Some(Value::from(text));
     let number = || text.parse::<f64>().ok().map(Value::from);
+    let integer = || text.parse::<i64>().ok().map(Value::from);
+    let list = || Some(json!(text.split_whitespace().collect::<Vec<_>>()));
 
     let (name, value) = match field {
         Field::Name => ("name", words),
@@ -66,11 +86,11 @@ fn field_answer(gtin: Gtin, field: Field, text: &str) -> Option<(&'static str, V
         Field::Origin => ("origin", words),
         Field::Image => ("image_url", image_url(gtin, text).map(Value::from)),
         Field::Ingredients => ("ingredients", words),
-        Field::Allergens => ("allergens", words),
-        Field::Labels => ("labels", words),
-        Field::Packaging => ("packaging", words),
+        Field::Allergens => ("allergens", list()),
+        Field::Labels => ("labels", Some(text.split_whitespace().map(label).collect())),
+        Field::PackagingShapes => ("packaging_shapes", list()),
         Field::NutriScore => ("nutri_score", words),
-        Field::NovaGroup => ("nova_group", text.parse::<u8>().ok().map(Value::from)),
+        Field::NovaGroup => ("nova_group", integer()),
         Field::EnergyKcal => ("energy_kilocalories_per_100_grams", number()),
         Field::Fat => ("fat_grams_per_100_grams", number()),
         Field::SaturatedFat => ("saturated_fat_grams_per_100_grams", number()),
@@ -79,8 +99,54 @@ fn field_answer(gtin: Gtin, field: Field, text: &str) -> Option<(&'static str, V
         Field::Fiber => ("fiber_grams_per_100_grams", number()),
         Field::Proteins => ("proteins_grams_per_100_grams", number()),
         Field::Salt => ("salt_grams_per_100_grams", number()),
+        Field::GenericName => ("generic_name", words),
+        Field::CategoryId => ("category_id", words),
+        Field::Countries => ("countries", list()),
+        Field::ProducerCodes => ("producer_codes", list()),
+        Field::ServingSize => ("serving_size", words),
+        Field::Nutrients => (
+            "nutrients_per_100_grams",
+            Some(pairs(text, |amount| {
+                amount.parse::<f64>().ok().map(Value::from)
+            })),
+        ),
+        Field::NutriScorePoints => ("nutri_score_points", integer()),
+        Field::GreenScore => ("green_score", words),
+        Field::Additives => ("additives", list()),
+        Field::Traces => ("traces", list()),
+        Field::IngredientAnalysis => (
+            "ingredient_analysis",
+            Some(pairs(text, |answer| Some(answer.into()))),
+        ),
+        Field::PackagingMaterials => ("packaging_materials", list()),
+        Field::MonthsAfterOpening => ("months_after_opening", integer()),
     };
     Some((name, value?))
+}
+
+fn label(identifier: &str) -> Value {
+    let mut answer = json!({"id": identifier});
+
+    if let Some(label) = LABELS.get(identifier) {
+        answer["name"] = label.name.into();
+        answer["kind"] = label.kind.into();
+    }
+    if let Some(region) = LABELS.get(identifier).and_then(|label| label.region) {
+        answer["region"] = region.into();
+    }
+    answer
+}
+
+fn pairs(text: &str, read: impl Fn(&str) -> Option<Value>) -> Value {
+    let pairs = text.split_whitespace().filter_map(|pair| {
+        let (name, value) = pair.split_once('=')?;
+        Some((name.to_owned(), read(value)?))
+    });
+    Value::Object(pairs.collect())
+}
+
+fn round(number: f64) -> f64 {
+    (number * 100.0).round() / 100.0
 }
 
 fn measure(text: &str, units: &[(&str, f64)]) -> Option<Value> {
@@ -97,7 +163,7 @@ fn measure(text: &str, units: &[(&str, f64)]) -> Option<Value> {
 
     let number: f64 = number.replace(',', ".").parse().ok()?;
     let is_plausible = number.is_finite() && number > 0.0;
-    is_plausible.then(|| ((number * factor * 100.0).round() / 100.0).into())
+    is_plausible.then(|| round(number * factor).into())
 }
 
 fn image_url(gtin: Gtin, text: &str) -> Option<String> {
@@ -169,6 +235,10 @@ pub fn attribution(source: Source) -> (&'static str, &'static str) {
             "https://github.com/ferrisoxide/brocade_sources",
         ),
         Source::Bnf => ("Bibliothèque nationale de France", "https://api.bnf.fr"),
+        Source::ProductRecalls => (
+            "RappelConso, DGCCRF, data.economie.gouv.fr",
+            "https://www.data.gouv.fr/datasets/rappelconso-v2-rappels-de-produits",
+        ),
         Source::EnergyStar => ("ENERGY STAR", "https://data.energystar.gov"),
         Source::EuEcolabel => (
             "EU Ecolabel",

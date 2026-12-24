@@ -120,9 +120,10 @@ pub fn clean(field: Field, text: &str) -> Option<String> {
         | Field::Salt => round(&text),
         Field::NutriScore => text.to_lowercase(),
         Field::Ingredients => truncate(text, 1000),
-        Field::Name | Field::Category | Field::Labels | Field::Allergens => {
+        Field::Name | Field::GenericName | Field::Category | Field::CategoryId => {
             truncate(text, 200)
         }
+        _ if field.is_list() => truncate(text, 1000),
         _ => truncate(text, 100),
     })
 }
@@ -200,6 +201,12 @@ fn is_plausible(field: Field, text: &str) -> bool {
                 && (field == Field::Quantity || text.parse::<f64>().is_err())
         }
         Field::NutriScore => matches!(text, "a" | "b" | "c" | "d" | "e"),
+        Field::GreenScore => {
+            matches!(text, "a-plus" | "a" | "b" | "c" | "d" | "e" | "f")
+        }
+        Field::NutriScorePoints => text
+            .parse()
+            .is_ok_and(|points| (-17..=55).contains(&points)),
         Field::NovaGroup => matches!(text, "1" | "2" | "3" | "4"),
         Field::EnergyKcal => is_between(text, 1000.0),
         Field::Fat

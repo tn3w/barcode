@@ -96,6 +96,15 @@ fn plain_text(value: &Value) -> String {
             let texts: Vec<String> = values.iter().map(plain_text).collect();
             texts.join(", ")
         }
+        Value::Object(label) if label.contains_key("id") => {
+            plain_text(label.get("name").unwrap_or(&label["id"]))
+        }
+        Value::Object(values) => {
+            let texts = values.iter().map(|(name, value)| {
+                format!("{}: {}", name.replace('_', " "), plain_text(value))
+            });
+            texts.collect::<Vec<_>>().join(", ")
+        }
         other => other.to_string(),
     }
 }

@@ -35,6 +35,7 @@ pub enum Source {
     OpenProductData,
     Bnf,
     Musicbrainz,
+    ProductRecalls,
 }
 
 #[derive(
@@ -62,7 +63,7 @@ pub enum Field {
     Ingredients,
     Allergens,
     Labels,
-    Packaging,
+    PackagingShapes,
     NutriScore,
     NovaGroup,
     EnergyKcal,
@@ -73,4 +74,35 @@ pub enum Field {
     Fiber,
     Proteins,
     Salt,
+    GenericName,
+    CategoryId,
+    Countries,
+    ProducerCodes,
+    ServingSize,
+    Nutrients,
+    NutriScorePoints,
+    GreenScore,
+    Additives,
+    Traces,
+    IngredientAnalysis,
+    PackagingMaterials,
+    MonthsAfterOpening,
+}
+
+impl Field {
+    pub fn is_list(self) -> bool {
+        matches!(
+            self,
+            Self::Allergens
+                | Self::Labels
+                | Self::PackagingShapes
+                | Self::PackagingMaterials
+                | Self::Countries
+                | Self::ProducerCodes
+                | Self::Nutrients
+                | Self::Additives
+                | Self::Traces
+                | Self::IngredientAnalysis
+        )
+    }
 }
