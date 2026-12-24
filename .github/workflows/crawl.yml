@@ -1,0 +1,77 @@
+name: crawl
+on:
+  workflow_dispatch:
+    inputs: &inputs
+      crawl:
+        description: Name of the crawl, see https://index.commoncrawl.org
+        type: string
+        default: CC-MAIN-2026-51
+      file_minutes:
+        description: Time to read whole files, which finds hosts with barcodes
+        type: number
+        default: 60
+      host_minutes:
+        description: Time to read single pages of the hosts found
+        type: number
+        default: 300
+  workflow_call:
+    inputs: *inputs
+
+permissions:
+  contents: read
+
+jobs:
+  files:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 16
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+    steps:
+      - uses: actions/checkout@v6
+      - run: cargo build --release --locked --package crawler
+      - run: >-
+          target/release/crawler common-crawl "$CRAWL" ${{ matrix.part }}/16 facts
+          --minutes "$MINUTES"
+        env:
+          CRAWL: ${{ inputs.crawl }}
+          MINUTES: ${{ inputs.file_minutes }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: facts-files-${{ matrix.part }}
+          path: facts
+          retention-days: 7
+          compression-level: 0
+
+  hosts:
+    needs: files
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 16
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+    steps:
+      - uses: actions/checkout@v6
+      - run: cargo build --release --locked --package crawler
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: facts-files-*
+          path: known
+          merge-multiple: true
+      - run: >-
+          target/release/crawler common-crawl "$CRAWL" ${{ matrix.part }}/16 facts
+          --hosts-of known --minutes "$MINUTES"
+        env:
+          CRAWL: ${{ inputs.crawl }}
+          MINUTES: ${{ inputs.host_minutes }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: facts-hosts-${{ matrix.part }}
+          path: facts
+          retention-days: 7
+          compression-level: 0
