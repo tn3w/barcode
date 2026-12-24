@@ -12,40 +12,39 @@ use crate::facts::Facts;
 
 const DUMPS: &str = "https://data.discogs.com/";
 const DOWNLOAD_FORMAT: &str = "File";
+const RELEASES_PER_UNREADABLE: u64 = 1000;
 
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
+#[serde(default)]
 struct Release {
     title: String,
-    #[serde(default)]
     artists: Artists,
-    #[serde(default)]
     labels: Labels,
-    #[serde(default)]
     formats: Formats,
-    #[serde(default)]
     genres: Genres,
-    #[serde(default)]
     identifiers: Identifiers,
 }
 
 #[derive(Default, Deserialize)]
+#[serde(default)]
 struct Artists {
-    #[serde(default)]
     artist: Vec<Artist>,
 }
 
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
+#[serde(default)]
 struct Artist {
     name: String,
 }
 
 #[derive(Default, Deserialize)]
+#[serde(default)]
 struct Labels {
-    #[serde(default)]
     label: Vec<Label>,
 }
 
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
+#[serde(default)]
 struct Label {
     #[serde(rename = "@name")]
     name: String,
@@ -54,34 +53,36 @@ struct Label {
 }
 
 #[derive(Default, Deserialize)]
+#[serde(default)]
 struct Formats {
-    #[serde(default)]
     format: Vec<Format>,
 }
 
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
+#[serde(default)]
 struct Format {
     #[serde(rename = "@name")]
     name: String,
 }
 
 #[derive(Default, Deserialize)]
+#[serde(default)]
 struct Genres {
-    #[serde(default)]
     genre: Vec<String>,
 }
 
 #[derive(Default, Deserialize)]
+#[serde(default)]
 struct Identifiers {
-    #[serde(default)]
     identifier: Vec<Identifier>,
 }
 
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
+#[serde(default)]
 struct Identifier {
     #[serde(rename = "@type")]
     kind: String,
-    #[serde(rename = "@value", default)]
+    #[serde(rename = "@value")]
     value: String,
 }
 
@@ -133,6 +134,7 @@ fn read_releases(
     let mut known = HashSet::new();
     let mut text = String::new();
     let mut count = 0;
+    let mut unreadable = 0;
 
     while releases.read_line(&mut text)? > 0 {
         if !text.ends_with("</release>\n") {
@@ -142,12 +144,21 @@ fn read_releases(
 
         if text.contains("type=\"Barcode\"") {
             let start = text.find("<release ").context("release without a start")?;
-            let release = quick_xml::de::from_str(&text[start..])?;
-            save_release(&release, month, &mut known, facts)?;
+            match quick_xml::de::from_str(&text[start..]) {
+                Ok(release) => save_release(&release, month, &mut known, facts)?,
+                Err(error) => {
+                    eprintln!("unreadable release: {error}");
+                    unreadable += 1;
+                }
+            }
         }
         text.clear();
     }
     ensure!(text.contains("</releases>"), "the dump is incomplete");
+    ensure!(
+        unreadable <= count / RELEASES_PER_UNREADABLE,
+        "{unreadable} of {count} releases are unreadable"
+    );
     Ok(count)
 }
 
@@ -263,6 +274,12 @@ mod tests {
             fact.fields,
             expected.map(|(field, text)| (field, text.into())).into()
         );
+    }
+
+    #[test]
+    fn survives_missing_values() {
+        assert_eq!(read(&DUMP.replace(" catno=\"ZEN CDS 62\"", "")).unwrap(), 2);
+        assert!(read(&DUMP.replace("</labels>", "</label>")).is_err());
     }
 
     #[test]
