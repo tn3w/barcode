@@ -14,6 +14,7 @@ use crate::{Confidence, Product};
 const COMPRESSION: i32 = 6;
 const MOST_COMPARED: usize = 50;
 const SHORTEST_NAME_WORD: usize = 4;
+const SHORTEST_COMPARED_BRAND: usize = 4;
 const LANGUAGES: &str = "aa ab ae af ak am an ar as av ay az ba be bg bh bi bm bn bo br \
     bs ca ce ch co cr cs cu cv cy da de dv dz ee el en eo es et eu fa ff fi fj fo fr fy \
     ga gd gl gn gu gv ha he hi ho hr ht hu hy hz ia id ie ig ii ik io is it iu ja jv ka \
@@ -63,6 +64,23 @@ fn read_facts(directory: &Path) -> Result<Vec<Fact>> {
 }
 
 pub fn merge_product(facts: &[Fact]) -> Product {
+    let name = best_candidate(Field::Name, facts.iter());
+    let is_other = |fact: &&Fact| {
+        let name = name.as_ref();
+        name.is_some_and(|name| is_other_product(fact, name.fact))
+    };
+    if facts.iter().any(|fact| is_other(&fact)) {
+        let same: Vec<Fact> = facts
+            .iter()
+            .filter(|fact| !is_other(fact))
+            .cloned()
+            .collect();
+        return Product {
+            confidence: confidence(name, facts),
+            ..merge_product(&same)
+        };
+    }
+
     let present: BTreeSet<Field> = facts
         .iter()
         .flat_map(|fact| fact.fields.keys().copied())
@@ -79,12 +97,11 @@ pub fn merge_product(facts: &[Fact]) -> Product {
         })
         .collect();
 
-    let name = best_candidate(Field::Name, facts.iter());
     fields.remove(&Field::Language);
     if let Some(language) = name.as_ref().and_then(|name| language_of(name, facts)) {
         fields.insert(Field::Language, language);
     }
-    drop_repetitions(&mut fields);
+    drop_repeated_model(&mut fields);
     move_size_out_of_model(&mut fields);
     fields.remove(&Field::FirstMonth);
 
@@ -113,6 +130,36 @@ pub fn merge_product(facts: &[Fact]) -> Product {
         sources: facts.iter().map(|fact| fact.source).collect(),
         fields,
     }
+}
+
+fn is_other_product(left: &Fact, right: &Fact) -> bool {
+    let differ = |field, is_similar: fn(&str, &str) -> bool| {
+        let texts = left.fields.get(&field).zip(right.fields.get(&field));
+        texts.is_some_and(|(left, right)| !is_similar(left, right))
+    };
+    differ(Field::Name, shares_a_word) && differ(Field::Brand, is_similar_brand)
+}
+
+fn shares_a_word(left: &str, right: &str) -> bool {
+    let left = words(Field::Name, left);
+    words(Field::Name, right)
+        .iter()
+        .any(|word| left.contains(word))
+}
+
+fn is_similar_brand(left: &str, right: &str) -> bool {
+    let (left, right) = (brand_key(left), brand_key(right));
+    left.contains(&right) || right.contains(&left)
+}
+
+pub fn brand_key(brand: &str) -> String {
+    let brand = brand.to_lowercase();
+    let letters: String = brand
+        .chars()
+        .filter(|letter| letter.is_alphanumeric())
+        .collect();
+    let is_long = letters.chars().count() >= SHORTEST_COMPARED_BRAND;
+    if is_long { letters } else { brand }
 }
 
 fn field_sources(fields: &BTreeMap<Field, String>, facts: &[Fact]) -> Option<String> {
@@ -229,6 +276,7 @@ fn language_code(text: &str) -> Option<String> {
 
 fn quality(field: Field, source: Source) -> u8 {
     match source {
+        Source::ClothingLabels if field == Field::Name => 10,
         Source::OpenFacts if is_best_in_open_facts(field) => 0,
         Source::FoodDataCentral
         | Source::MedicalDevices
@@ -339,14 +387,10 @@ fn language_of(name: &Candidate, facts: &[Fact]) -> Option<String> {
     })
 }
 
-fn drop_repetitions(fields: &mut BTreeMap<Field, String>) {
-    let Some(name) = fields.get(&Field::Name).map(|name| name.to_lowercase()) else {
-        return;
-    };
-    for field in [Field::Brand, Field::Model] {
-        if fields.get(&field).map(|text| text.to_lowercase()) == Some(name.clone()) {
-            fields.remove(&field);
-        }
+fn drop_repeated_model(fields: &mut BTreeMap<Field, String>) {
+    let lowercase = |field| fields.get(&field).map(|text| text.to_lowercase());
+    if lowercase(Field::Name) == lowercase(Field::Model) {
+        fields.remove(&Field::Model);
     }
 }
 
@@ -360,24 +404,26 @@ fn move_size_out_of_model(fields: &mut BTreeMap<Field, String>) {
 }
 
 fn is_size(text: &str) -> bool {
-    let text = text.to_lowercase();
-    let Some(numbers) = ["cm", "mm"].iter().find_map(|unit| text.strip_suffix(unit))
-    else {
-        return false;
-    };
-    numbers.starts_with(|letter: char| letter.is_ascii_digit())
-        && numbers
-            .chars()
-            .all(|letter| letter.is_ascii_digit() || "x*., ".contains(letter))
+    let text = text.to_lowercase().replace(',', ".");
+    let numbers = ["cm", "mm"].iter().find_map(|unit| text.strip_suffix(unit));
+    let has_unit = numbers.is_some();
+    let sides: Vec<&str> = numbers.unwrap_or(&text).split(['x', '*']).collect();
+
+    (has_unit || sides.len() > 1)
+        && sides.iter().all(|side| side.trim().parse::<f64>().is_ok())
 }
 
 fn confidence(name: Option<Candidate>, facts: &[Fact]) -> Confidence {
     let Some(name) = name else {
-        return Confidence::Low;
+        let is_registered = facts.iter().any(|fact| is_register(fact.source));
+        return if is_registered {
+            Confidence::Medium
+        } else {
+            Confidence::Low
+        };
     };
-    let is_single_offer = facts.len() == 1 && facts[0].source == Source::Nudger;
-    let has_brand = facts[0].fields.contains_key(&Field::Brand);
-    if name.fact.gtin.is_store_internal() || (is_single_offer && !has_brand) {
+    let is_marketplace_only = facts.iter().all(|fact| fact.source == Source::Nudger);
+    if name.fact.gtin.is_store_internal() || is_marketplace_only {
         return Confidence::Low;
     }
 
@@ -386,13 +432,26 @@ fn confidence(name: Option<Candidate>, facts: &[Fact]) -> Confidence {
     let origins = names.iter().map(|other| origin(other.fact));
     let origins = origins.collect::<HashSet<_>>().len();
 
-    if origins >= 3 && supporters * 3 <= origins {
+    if origins >= 3 && supporters * 3 <= origins && !is_brand_confirmed(&name, facts) {
         return Confidence::Low;
     }
     if supporters >= 2 {
         return Confidence::High;
     }
     Confidence::Medium
+}
+
+fn is_register(source: Source) -> bool {
+    quality(Field::Brand, source) == 1
+}
+
+fn is_brand_confirmed(name: &Candidate, facts: &[Fact]) -> bool {
+    let brand = |fact: &Fact| fact.fields.get(&Field::Brand).map(|text| brand_key(text));
+    let own = brand(name.fact);
+    let mut others = facts
+        .iter()
+        .filter(|fact| origin(fact) != origin(name.fact));
+    own.is_some() && others.any(|fact| brand(fact) == own)
 }
 
 fn single_line(text: &str) -> String {

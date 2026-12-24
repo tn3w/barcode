@@ -18,7 +18,9 @@ pub fn parse(text: &str) -> Result<Gtin, Failure> {
         return Err(Failure::invalid("invalid_length", message));
     }
 
-    let gtin = Gtin::parse(digits).ok_or_else(|| wrong_check_digit(digits))?;
+    let gtin = Gtin::parse(digits)
+        .or_else(|| Gtin::from_upc_e(digits))
+        .ok_or_else(|| wrong_check_digit(digits))?;
     if gtin.is_book() {
         let message = format!("{gtin} is a book: look it up at https://shlf.bid");
         return Err(Failure::missing("book", message));

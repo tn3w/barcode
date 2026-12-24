@@ -1,55 +1,6 @@
 use encoding_rs::{Encoding, UTF_8, WINDOWS_1252};
-use products::{Field, Gtin};
+use products::{Field, Gtin, is_no_brand, is_placeholder};
 
-const PLACEHOLDERS: [&str; 25] = [
-    "aucun",
-    "aucune",
-    "default",
-    "default title",
-    "does not apply",
-    "empty",
-    "false",
-    "k.a.",
-    "keine angabe",
-    "n.a.",
-    "n/a",
-    "n/d",
-    "nan",
-    "nicht zutreffend",
-    "no-content",
-    "none",
-    "not applicable",
-    "not available",
-    "not specified",
-    "null",
-    "tbd",
-    "test",
-    "true",
-    "undefined",
-    "unknown",
-];
-const BRAND_PLACEHOLDERS: [&str; 20] = [
-    "autre",
-    "brand",
-    "divers",
-    "generic",
-    "generico",
-    "generique",
-    "generisch",
-    "genérico",
-    "générique",
-    "marque générique",
-    "no brand",
-    "no name",
-    "no-brand",
-    "noname",
-    "ohne marke",
-    "other",
-    "sans marque",
-    "sin marca",
-    "unbranded",
-    "unbranded/generic",
-];
 const LONGEST_IMAGE: usize = 500;
 
 const UNITS: [(&str, &str); 11] = [
@@ -188,21 +139,12 @@ fn remove_tags(text: &str) -> String {
     result
 }
 
-fn is_placeholder(text: &str) -> bool {
-    let has_letters = text.contains(char::is_alphanumeric);
-    !has_letters
-        || text.starts_with("http://")
-        || text.starts_with("https://")
-        || PLACEHOLDERS.contains(&text.to_lowercase().as_str())
-}
-
 fn is_plausible(field: Field, text: &str) -> bool {
     match field {
         Field::Name => text.contains(char::is_alphabetic) && text.chars().count() > 1,
         Field::Color => text.contains(char::is_alphabetic),
         Field::Brand | Field::Manufacturer => {
-            !BRAND_PLACEHOLDERS.contains(&text.to_lowercase().as_str())
-                && Gtin::parse(text).is_none()
+            !is_no_brand(text) && Gtin::parse(text).is_none()
         }
         Field::Model => Gtin::parse(text).is_none(),
         Field::Quantity | Field::Weight | Field::Width | Field::Height | Field::Depth => {

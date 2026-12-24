@@ -4,18 +4,21 @@ use details::Texts;
 use products::{Field, Gtin, LABELS, Source, issuing_country};
 use serde_json::{Map, Value, json};
 
-const GRAMS: [(&str, f64); 5] = [
+const GRAMS: [(&str, f64); 6] = [
     ("mg", 0.001),
     ("kg", 1000.0),
     ("lb", 453.59237),
     ("oz", 28.349523125),
+    ("gm", 1.0),
     ("g", 1.0),
 ];
-const MILLIMETERS: [(&str, f64); 5] = [
+const MILLIMETERS: [(&str, f64); 7] = [
     ("mm", 1.0),
     ("cm", 10.0),
     ("ft", 304.8),
     ("in", 25.4),
+    ("inches", 25.4),
+    ("\"", 25.4),
     ("m", 1000.0),
 ];
 const CALCULATED: [(&str, &str, f64); 2] = [

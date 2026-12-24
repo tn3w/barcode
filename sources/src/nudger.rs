@@ -3,10 +3,10 @@ use std::io::{BufReader, Read};
 use anyhow::{Context, Result, ensure};
 use csv::{ByteRecord, StringRecord};
 use flate2::bufread::DeflateDecoder;
-use products::{Field, Source};
+use products::{BarcodeType, Fact, Field, Gtin, Source, issuing_country};
 use serde_json::Value;
 
-use crate::clean;
+use crate::clean::{self, Skipped};
 use crate::download::{Download, agent};
 use crate::facts::Facts;
 
@@ -14,6 +14,13 @@ const MANIFEST: &str = "https://data.nudger.fr/manifest.json";
 const DATASET: &str = "https://data.nudger.fr/gtin-open-data.zip";
 const ZIP_HEADER: usize = 30;
 const DEFLATE: u16 = 8;
+const PREFIX_INVENTED_BY_SHOPS: u64 = 300;
+const SECOND_HAND: &str = "[produit d'occasion]";
+const SECOND_HAND_SHOP: &str = "BACK2CAR";
+const NOT_BRANDS: [&str; 2] = ["UNIVERSAL", "UNIVERSEL"];
+const LENGTH_OF_CUT_NAMES: usize = 185;
+const LONGEST_SHORTENED_NAME: usize = 120;
+const SHORTEST_SHORTENED_NAME: usize = 40;
 
 pub fn collect(facts: &mut Facts) -> Result<()> {
     let agent = agent();
@@ -80,13 +87,62 @@ fn read_rows(table: impl Read, facts: &mut Facts) -> Result<u64> {
         let month = value(updated).get(..7).unwrap_or_default();
         let values = columns.map(|(field, position)| (field, value(position)));
 
-        facts.save(
-            clean::product(value(gtin))
-                .and_then(|gtin| clean::fact(gtin, Source::Nudger, month, values)),
-        )?;
+        facts.save(read_product(value(gtin), month, values))?;
         row = text.into_byte_record();
     }
     Ok(rows)
+}
+
+fn read_product(
+    code: &str,
+    month: &str,
+    values: [(Field, &str); 4],
+) -> Result<Fact, Skipped> {
+    let gtin = clean::product(code)?;
+    if is_invented(gtin) {
+        return Err(Skipped::InventedBarcode);
+    }
+    let is_second_hand = values.iter().any(|(field, text)| match field {
+        Field::Name => text.to_lowercase().contains(SECOND_HAND),
+        Field::Brand => *text == SECOND_HAND_SHOP,
+        _ => false,
+    });
+    if is_second_hand {
+        return Err(Skipped::SecondHand);
+    }
+
+    let values = values.map(|(field, text)| match field {
+        Field::Name => (field, shorten(text)),
+        Field::Brand if NOT_BRANDS.contains(&text) => (field, ""),
+        _ => (field, text),
+    });
+    clean::fact(gtin, Source::Nudger, month, values)
+}
+
+fn is_invented(gtin: Gtin) -> bool {
+    match gtin.barcode_type() {
+        BarcodeType::Periodical => false,
+        BarcodeType::Coupon => true,
+        _ => {
+            gtin.number() / 10_000_000_000 == PREFIX_INVENTED_BY_SHOPS
+                || issuing_country(gtin).is_none()
+        }
+    }
+}
+
+fn shorten(name: &str) -> &str {
+    let position = |count| name.char_indices().nth(count).map(|(position, _)| position);
+    let (Some(_), Some(longest), Some(shortest)) = (
+        position(LENGTH_OF_CUT_NAMES),
+        position(LONGEST_SHORTENED_NAME),
+        position(SHORTEST_SHORTENED_NAME),
+    ) else {
+        return name;
+    };
+    let name = &name[..longest];
+    let part = [" - ", ", "].iter().filter_map(|end| name.rfind(end)).max();
+    let end = part.filter(|end| *end >= shortest).or(name.rfind(' '));
+    &name[..end.unwrap_or(longest)]
 }
 
 #[cfg(test)]
@@ -125,6 +181,35 @@ mod tests {
     #[test]
     fn reads_all_rows() {
         assert_eq!(read(&zip(TABLE)).unwrap(), 2);
+    }
+
+    #[test]
+    fn leaves_out_invented_codes_and_second_hand_offers() {
+        let read = |code, name| {
+            let values = [
+                (Field::Name, name),
+                (Field::Brand, "OEM"),
+                (Field::Model, ""),
+                (Field::Category, ""),
+            ];
+            read_product(code, "2026-01", values)
+        };
+        for code in ["3009417675112", "6770000000006", "9900000000004"] {
+            let invented = Some(Skipped::InventedBarcode);
+            assert_eq!(read(code, "Casque").err(), invented, "{code}");
+        }
+        let used = read("3600530970292", "Phare [Produit d'occasion]");
+        assert_eq!(used.err(), Some(Skipped::SecondHand));
+        assert_eq!(read("3600530970292", "Phare").unwrap().fields.len(), 1);
+        assert!(read("9771234567898", "Magazine").is_ok());
+    }
+
+    #[test]
+    fn shortens_only_cut_names() {
+        let part = "Coque de téléphone, ";
+        assert_eq!(shorten(&part.repeat(9)), part.repeat(9));
+        let shortened = shorten(&part.repeat(10)).to_owned();
+        assert_eq!(shortened, part.repeat(6).trim_end_matches(", "));
     }
 
     #[test]

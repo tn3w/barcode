@@ -22,10 +22,13 @@ Image addresses are only kept in the short form of Open Facts, all others would 
 | Confidence | Meaning |
 |---|---|
 | high | At least two independent origins agree on the name |
-| low | No name, a code that shops give out themselves, a single offer of Nudger without a brand, or three or more origins of which at most a third agree on the name: a barcode stamped on unrelated products |
+| low | A code that shops give out themselves, known only from marketplaces (Nudger), no name outside of official registers, or three or more origins of which at most a third agree on the name and none on the brand: a barcode stamped on unrelated products |
 | medium | Everything else |
 
-`build` writes brands that differ only in case in their most common spelling.
+`build` writes brands that differ only in case, spaces and punctuation in their most common spelling.
+
+Facts with another name and another brand than the chosen ones are about another product with the same
+barcode. They are left out.
 
 ## Format
 

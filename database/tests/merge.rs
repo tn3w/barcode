@@ -100,7 +100,7 @@ fn implausible_values_are_dropped() {
         ],
     )]);
     assert_eq!(text(&product, Field::Name), Some("Stabilo Boss"));
-    assert_eq!(text(&product, Field::Brand), None);
+    assert_eq!(text(&product, Field::Brand), Some("stabilo boss"));
     assert_eq!(text(&product, Field::Language), None);
     assert_eq!(text(&product, Field::Image), None);
     assert_eq!(text(&product, Field::Model), None);
@@ -128,13 +128,47 @@ fn unrelated_names_give_low_confidence() {
 }
 
 #[test]
-fn single_offer_needs_a_brand() {
+fn single_offers_of_marketplaces_are_uncertain() {
     let branded = [OFFER, &[(Field::Brand, "Stabilo")]].concat();
     let confidence =
-        |fields| merge_product(&[fact(Source::Nudger, "", fields)]).confidence;
+        |source, fields| merge_product(&[fact(source, "", fields)]).confidence;
 
-    assert_eq!(confidence(OFFER), Confidence::Low);
-    assert_eq!(confidence(&branded), Confidence::Medium);
+    assert_eq!(confidence(Source::Nudger, &branded), Confidence::Low);
+    assert_eq!(confidence(Source::OpenFacts, OFFER), Confidence::Medium);
+    let register = confidence(Source::ClothingLabels, &branded[1..]);
+    assert_eq!(register, Confidence::Medium);
+}
+
+#[test]
+fn same_brand_makes_translations_credible() {
+    let named = |website, name| {
+        let fields = [(Field::Name, name), (Field::Brand, "Kinder")];
+        fact(Source::CommonCrawl, website, &fields)
+    };
+    let product = merge_product(&[
+        named("a.de", "Schokolade Riegel"),
+        named("b.fr", "Barres lait"),
+        named("c.pl", "Czekolada mleczna"),
+    ]);
+    assert_eq!(product.confidence, Confidence::Medium);
+}
+
+#[test]
+fn other_products_with_the_same_code_are_ignored() {
+    let record = [(Field::Name, "Da BoogieBoys"), (Field::Brand, "Bellaphon")];
+    let cake = |brand| {
+        let name = (Field::Name, "Molten chocolate cakes");
+        [name, (Field::Brand, brand), (Field::Quantity, "660 g")]
+    };
+    let quantity = |brand| {
+        let facts = [
+            fact(Source::Discogs, "", &record),
+            fact(Source::OpenFacts, "", &cake(brand)),
+        ];
+        text(&merge_product(&facts), Field::Quantity).map(str::to_owned)
+    };
+    assert_eq!(quantity("Tesco"), None);
+    assert_eq!(quantity("BELLA-PHON").as_deref(), Some("660 g"));
 }
 
 #[test]

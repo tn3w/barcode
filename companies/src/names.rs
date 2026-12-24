@@ -1,3 +1,4 @@
+use products::is_no_brand;
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
 
@@ -14,30 +15,6 @@ const LEGAL_FORMS: &str = "ab ag aps as asa bhd bv co corp dd doo dooel eg eood 
     kft kg kgaa kk lda llc llp lp ltd ltda mbh nv nyrt oao ohg ood ooo oy oyj plc pte \
     pty sa sae sapi sarl sas sasu sau scs sdn se sl slu snc sp spa spzoo srl sro zao zrt";
 const SHORTEST_WORD: usize = 3;
-const PLACEHOLDERS: [&str; 21] = [
-    "autre",
-    "brand",
-    "divers",
-    "fnac fr",
-    "generic",
-    "generique",
-    "inconnu",
-    "manomano fr",
-    "marque inconnue",
-    "na",
-    "no brand",
-    "no name",
-    "nobrand",
-    "non communique",
-    "noname",
-    "oem",
-    "recordcityjp",
-    "sans marque",
-    "sans nom",
-    "unbranded",
-    "unknown",
-];
-
 pub fn normalize(name: &str) -> String {
     let lowercase = name.to_lowercase();
     let letters: String = lowercase
@@ -68,7 +45,7 @@ pub fn normalize(name: &str) -> String {
 }
 
 pub fn is_brand(name: &str) -> bool {
-    !name.is_empty() && !PLACEHOLDERS.contains(&name)
+    !name.is_empty() && !is_no_brand(name)
 }
 
 pub fn has_legal_form(name: &str) -> bool {

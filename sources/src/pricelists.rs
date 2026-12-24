@@ -46,7 +46,6 @@ struct Product {
     name: Option<String>,
     brand: Option<String>,
     mpn: Option<String>,
-    category: Option<String>,
     updated_at: Option<String>,
 }
 
@@ -104,10 +103,6 @@ impl Product {
             (Field::Name, self.name),
             (Field::Brand, self.brand),
             (Field::Model, self.mpn),
-            (
-                Field::Category,
-                self.category.map(|slug| slug.replace('-', " ")),
-            ),
         ];
         let filled = values
             .into_iter()
@@ -153,7 +148,6 @@ mod tests {
         assert_eq!(facts.len(), 2);
         assert_eq!(piano.month, "2026-08");
         assert_eq!(piano.fields[&Field::Name], "Velký Klavír");
-        assert_eq!(piano.fields[&Field::Category], "kultura i rozrywka");
         assert!(facts.contains_key("0042965008349"));
     }
 

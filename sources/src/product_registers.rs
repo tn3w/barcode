@@ -15,6 +15,7 @@ const CLOTHING_LABELS: Table = Table {
     codes: &["GTIN"],
     month: Some("Date de création"),
     fields: &[
+        (Field::Name, "Catégorie"),
         (Field::Brand, "Marque"),
         (Field::Category, "Catégorie"),
         (Field::Model, "Référence interne"),

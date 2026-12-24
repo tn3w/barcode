@@ -12,6 +12,7 @@ use zstd::bulk::Compressor;
 use zstd::dict::EncoderDictionary;
 
 use crate::block::{MAGIC, PRODUCTS_PER_BLOCK, encode, payload, write_varint};
+use crate::merge::brand_key;
 use crate::reader::merged_products;
 use crate::{Metadata, Product};
 
@@ -38,7 +39,7 @@ pub fn build(merged_directory: &Path, output: &Path) -> Result<Metadata> {
     let products = sorted_products(&shards)?.map(|product| {
         let mut product = product?;
         if let Some(brand) = product.fields.get_mut(&Field::Brand)
-            && let Some(spelling) = brands.get(&brand.to_lowercase())
+            && let Some(spelling) = brands.get(&brand_key(brand))
         {
             brand.clone_from(spelling);
         }
@@ -165,7 +166,7 @@ impl Survey {
             *self.products_per_source.entry(*source).or_default() += 1;
         }
         if let Some(brand) = product.fields.get(&Field::Brand) {
-            let spellings = self.brands.entry(brand.to_lowercase()).or_default();
+            let spellings = self.brands.entry(brand_key(brand)).or_default();
             *spellings.entry(brand.clone()).or_default() += 1;
         }
     }

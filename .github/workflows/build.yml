@@ -133,6 +133,14 @@ jobs:
             --notes "Join the parts with \`cat products.db.* > products.db\`.
           Open Database License 1.0, sources: see README.md."
 
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: release
+          path: release
+          retention-days: 3
+          compression-level: 0
+
       - name: Keep the last 3 releases
         run: |
           gh release list --limit 100 --json tagName --jq \

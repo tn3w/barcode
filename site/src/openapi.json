@@ -842,7 +842,7 @@
           },
           "confidence": {
             "type": "string",
-            "description": "high: at least two independent origins agree on the name. low: the name is missing, the barcode is one that shops give out themselves, it is stamped on unrelated products, or only one offer without a brand is known. medium: everything else.",
+            "description": "high: at least two independent origins agree on the name. low: only marketplaces know the product, the barcode is one that shops give out themselves, it is stamped on unrelated products, or the name is missing and no official register lists it. medium: everything else.",
             "enum": [
               "high",
               "medium",

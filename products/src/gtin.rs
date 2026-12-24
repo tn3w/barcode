@@ -28,6 +28,23 @@ impl Gtin {
         is_valid.then_some(Self(number))
     }
 
+    pub fn from_upc_e(text: &str) -> Option<Self> {
+        let is_upc_e = text.len() == 8 && text.starts_with(['0', '1']);
+        if !is_upc_e || !text.bytes().all(|byte| byte.is_ascii_digit()) {
+            return None;
+        }
+        let (system, check) = (&text[..1], &text[7..]);
+        let middle = match &text[6..7] {
+            last @ ("0" | "1" | "2") => {
+                format!("{}{last}0000{}", &text[1..3], &text[3..6])
+            }
+            "3" => format!("{}00000{}", &text[1..4], &text[4..6]),
+            "4" => format!("{}00000{}", &text[1..5], &text[5..6]),
+            last => format!("{}0000{last}", &text[1..6]),
+        };
+        Self::parse(&format!("{system}{middle}{check}"))
+    }
+
     pub fn number(self) -> u64 {
         self.0
     }
@@ -119,6 +136,21 @@ mod tests {
     fn same_product_has_one_number() {
         assert_eq!(Gtin::parse("036000291452"), Gtin::parse("0036000291452"));
         assert_eq!(Gtin::parse("36000291452").map(Gtin::number), None);
+    }
+
+    #[test]
+    fn expands_short_american_codes() {
+        for (short, long) in [
+            ("04252614", "042100005264"),
+            ("01234133", "012300000413"),
+            ("01234543", "012340000053"),
+            ("01234565", "012345000065"),
+        ] {
+            assert_eq!(Gtin::from_upc_e(short), Gtin::parse(long), "{short}");
+            assert!(Gtin::parse(long).is_some(), "{long}");
+        }
+        assert_eq!(Gtin::from_upc_e("01234566"), None);
+        assert_eq!(Gtin::from_upc_e("96385074"), None);
     }
 
     #[test]

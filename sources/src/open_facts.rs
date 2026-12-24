@@ -4,7 +4,7 @@ use std::io::{BufRead, BufReader, Read};
 use anyhow::{Result, ensure};
 use chrono::DateTime;
 use flate2::bufread::MultiGzDecoder;
-use products::{Fact, Field, Source};
+use products::{Fact, Field, Gtin, Source};
 use serde::Deserialize;
 use serde_json::Value;
 use ureq::Agent;
@@ -16,6 +16,7 @@ use crate::nutrients::{self, GRAMS, MICROGRAMS, MILLIGRAMS};
 use crate::taxonomy::{Taxonomy, hyphenate, plain_name};
 
 const PROJECTS: [&str; 4] = ["food", "beauty", "products", "petfood"];
+const ENGLISH: &str = "en";
 const LARGEST_UNREADABLE_SHARE: f64 = 0.001;
 const MAIN_NUTRIENTS: [(Field, &str); 8] = [
     (Field::EnergyKcal, "energy-kcal"),
@@ -225,11 +226,14 @@ fn read_lines(
 
 fn name_in_any_language(line: &[u8]) -> Option<(String, String)> {
     let entry: BTreeMap<String, Value> = serde_json::from_slice(line).ok()?;
-    entry.into_iter().find_map(|(key, name)| {
+    let mut names = entry.into_iter().filter_map(|(key, name)| {
         let language = key.strip_prefix("product_name_")?;
         let name = name.as_str().filter(|name| !name.is_empty())?;
         (language.len() == 2).then(|| (language.to_owned(), name.to_owned()))
-    })
+    });
+    let first = names.next()?;
+    let english = names.find(|(language, _)| language == ENGLISH);
+    Some(english.unwrap_or(first))
 }
 
 fn read_entry(
@@ -237,7 +241,8 @@ fn read_entry(
     project: &str,
     taxonomies: &Taxonomies,
 ) -> Result<Fact, Skipped> {
-    let gtin = clean::product(&entry.code)?;
+    let gtin = clean::product(&entry.code)
+        .or_else(|skipped| Gtin::from_upc_e(&entry.code).ok_or(skipped))?;
     let known =
         |tags, taxonomy: &Taxonomy| join(tags, |tag| Some(taxonomy.find(tag)?.into()));
     let allergens = |tags| join(tags, |tag| allergen(tag, &taxonomies.allergens));
@@ -404,6 +409,7 @@ fn origin(entry: &Entry, taxonomies: &Taxonomies) -> String {
 fn countries(entry: &Entry, taxonomy: &Taxonomy) -> String {
     join(&entry.countries_tags, |tag| {
         let code = taxonomy.find(tag)?;
+        let code = if code == "uk" { "gb" } else { code };
         (code.len() == 2).then(|| code.to_uppercase())
     })
 }

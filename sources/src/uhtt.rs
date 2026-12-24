@@ -80,9 +80,13 @@ fn read_product(row: &StringRecord) -> Result<Fact, Skipped> {
 fn is_russian(name: &str) -> bool {
     let name = name.to_lowercase();
     let is_known = |letter: char| {
-        !letter.is_alphabetic() || letter.is_ascii() || matches!(letter, 'а'..='я' | 'ё')
+        !letter.is_alphabetic() || letter.is_ascii() || is_russian_letter(letter)
     };
-    name.contains(['ы', 'э', 'ё']) && name.chars().all(is_known)
+    name.contains(is_russian_letter) && name.chars().all(is_known)
+}
+
+fn is_russian_letter(letter: char) -> bool {
+    matches!(letter, 'а'..='я' | 'ё')
 }
 
 fn category(path: &str) -> String {
@@ -127,9 +131,9 @@ ID\tUPCEAN\tName\tCategoryID\tCategoryName\tBrandID\tBrandName
     }
 
     #[test]
-    fn is_certain_about_russian() {
+    fn recognizes_russian() {
         assert!(is_russian("Конфеты Белый Мишка 1kg"));
-        assert!(!is_russian("Сок 1л"));
+        assert!(is_russian("Сок 1л"));
         assert!(!is_russian("Білы сыр"));
         assert!(!is_russian("Jacket"));
     }

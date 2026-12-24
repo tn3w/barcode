@@ -342,7 +342,7 @@ async fn names_the_company() {
     write_companies(directory.path(), &companies);
     assert_eq!(ask().await["company"], company);
 
-    write_database_with_brand(directory.path(), "Other");
+    write_database_with_brand(directory.path(), "Pelikan");
     let answer = ask().await;
     assert_eq!(answer.get("company"), None);
     assert_eq!(answer["derived"].get("company"), None);

@@ -31,6 +31,7 @@ const OPTION_KEYS: [&str; 3] = ["option1", "options", "selectedOptions"];
 const TEXT_KEYS: [&str; 5] =
     ["name", "value", "@value", "audienceType", "suggestedGender"];
 const IMAGE_KEYS: [&str; 2] = ["contentUrl", "url"];
+const SHORTEST_WORD: usize = 3;
 const UPC_WITHOUT_ZERO: usize = 11;
 const LARGEST_GTIN_8: u64 = 99_999_999;
 const DEEPEST_NESTING: usize = 8;
@@ -260,16 +261,28 @@ impl<'a> Products<'a> {
 }
 
 fn name_variant(object: &Map<String, Value>, fields: &mut Fields, parent: &Fields) {
-    let is_variant = OPTION_KEYS.iter().any(|key| object.contains_key(*key));
-    if object.contains_key("name") || !is_variant {
-        return;
-    }
+    let has_options = OPTION_KEYS.iter().any(|key| object.contains_key(*key));
+    let is_option = has_options && !object.contains_key("name");
     let Some(variant) = fields.remove(&Field::Name) else {
         return;
     };
-    if let Some(product) = parent.get(&Field::Name) {
-        fields.insert(Field::Name, format!("{product} - {variant}"));
-    }
+    let name = match parent.get(&Field::Name) {
+        Some(product) if is_option || !shares_a_word(product, &variant) => {
+            format!("{product} - {variant}")
+        }
+        None if is_option => return,
+        _ => variant,
+    };
+    fields.insert(Field::Name, name);
+}
+
+fn shares_a_word(left: &str, right: &str) -> bool {
+    let left = left.to_lowercase();
+    let right = right.to_lowercase();
+    right
+        .split(|letter: char| !letter.is_alphanumeric())
+        .filter(|word| word.chars().count() >= SHORTEST_WORD)
+        .any(|word| left.contains(word))
 }
 
 fn selector(css: &str) -> Selector {
@@ -493,13 +506,16 @@ mod tests {
             r#"{"@type": "ProductGroup", "name": "Shirt", "brand": "Acme", "hasVariant": [
                 {"@type": "Product", "name": "Shirt M", "size": "M",
                  "offers": {"@type": "Offer", "gtin": "4006381333931"}},
-                {"@type": "Product", "size": "L", "gtin": "036000291452"}]}"#,
+                {"@type": "Product", "size": "L", "gtin": "036000291452"},
+                {"@type": "Product", "name": "Tomato / 28", "gtin13": "3600530970292"}
+                ]}"#,
         );
 
-        assert_eq!(gtins(&facts), [36000291452, 4006381333931]);
+        assert_eq!(gtins(&facts), [36000291452, 3600530970292, 4006381333931]);
         assert_eq!(facts[0].fields[&Field::Name], "Shirt");
-        assert_eq!(facts[1].fields[&Field::Name], "Shirt M");
-        assert_eq!(facts[1].fields[&Field::Brand], "Acme");
+        assert_eq!(facts[1].fields[&Field::Name], "Shirt - Tomato / 28");
+        assert_eq!(facts[2].fields[&Field::Name], "Shirt M");
+        assert_eq!(facts[2].fields[&Field::Brand], "Acme");
     }
 
     #[test]
