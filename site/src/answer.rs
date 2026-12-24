@@ -155,7 +155,8 @@ pub fn attribution(source: Source) -> (&'static str, &'static str) {
             "https://www.data.gouv.fr/datasets/6926d87a651def3a68c211ec",
         ),
         Source::Medicines => (
-            "Medicine registers: HIRA (Korea), ANVISA (Brazil), BDPM (France), openFDA",
+            "Medicine registers: HIRA (Korea), ANVISA (Brazil), AEMPS (Spain), \
+             BDPM (France), openFDA",
             "https://github.com/tn3w/barcode#licenses",
         ),
         Source::SupplementLabels => (

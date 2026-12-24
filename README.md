@@ -32,6 +32,7 @@ It also contains these official registers:
 | `clothing-labels` | [Affichage environnemental des vêtements](https://www.data.gouv.fr/datasets/6926d87a651def3a68c211ec) | [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence) |
 | `medicines` | Korea: [HIRA standard codes](https://www.data.go.kr/data/15067462/fileData.do) | [KOGL Type 1](https://www.kogl.or.kr/info/licenseType1.do) |
 | `medicines` | Brazil: [ANVISA medicine prices](https://dados.anvisa.gov.br/dados/), without the prices | [Decree 8.777/2016](https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2016/decreto/d8777.htm) |
+| `medicines` | Spain: [AEMPS Nomenclátor](https://listadomedicamentos.aemps.gob.es) | [Reuse with attribution](https://www.aemps.gob.es/aviso-legal/) |
 | `medicines` | France: [Base de données publique des médicaments](https://base-donnees-publique.medicaments.gouv.fr/telechargement) | [Licence Ouverte](https://www.etalab.gouv.fr/licence-ouverte-open-licence) |
 | `medicines` | United States: [openFDA NDC directory](https://open.fda.gov/apis/drug/ndc/) | [CC0 1.0](https://open.fda.gov/license/) |
 | `supplement-labels` | [NIH Dietary Supplement Label Database](https://dsld.od.nih.gov) | [CC0 1.0](https://api.ods.od.nih.gov/dsld/v9/) |

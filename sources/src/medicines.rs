@@ -1,7 +1,7 @@
 use std::collections::HashMap;
-use std::io::{BufReader, Read};
+use std::io::{BufRead, BufReader, Cursor, Read};
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use encoding_rs::{EUC_KR, WINDOWS_1252};
 use products::{Field, Source};
 use serde::Deserialize;
@@ -40,10 +40,32 @@ const BRAZIL: Table = Table {
     ],
 };
 
+const SPAIN_FILE: &str = "https://listadomedicamentos.aemps.gob.es/prescripcion.zip";
 const FRANCE_FILES: &str =
     "https://base-donnees-publique.medicaments.gouv.fr/download/file";
 const UNITED_STATES_FILE: &str =
     "https://download.open.fda.gov/drug/ndc/drug-ndc-0001-of-0001.json.zip";
+
+#[derive(Deserialize)]
+struct SpanishList {
+    prescription: Vec<SpanishMedicine>,
+}
+
+#[derive(Deserialize)]
+struct SpanishMedicine {
+    des_prese: String,
+    nro_conte: Option<String>,
+    #[serde(default)]
+    gtin: Vec<SpanishCodes>,
+    #[serde(default)]
+    ntin: Vec<SpanishCodes>,
+}
+
+#[derive(Deserialize)]
+struct SpanishCodes {
+    #[serde(default)]
+    codigo: Vec<String>,
+}
 
 #[derive(Deserialize)]
 struct AmericanList {
@@ -77,6 +99,7 @@ pub fn collect(facts: &mut Facts) -> Result<()> {
     let agent = agent();
     println!("rows of Korea: {}", collect_korea(&agent, facts)?);
     println!("rows of Brazil: {}", collect_brazil(&agent, facts)?);
+    println!("rows of Spain: {}", collect_spain(&agent, facts)?);
     println!("rows of France: {}", collect_france(&agent, facts)?);
     println!(
         "rows of the United States: {}",
@@ -97,6 +120,37 @@ fn collect_korea(agent: &Agent, facts: &mut Facts) -> Result<u64> {
 fn collect_brazil(agent: &Agent, facts: &mut Facts) -> Result<u64> {
     let table = Download::open(agent, BRAZIL_FILE)?;
     BRAZIL.read(separated_by(b';', table), facts)
+}
+
+fn collect_spain(agent: &Agent, facts: &mut Facts) -> Result<u64> {
+    let mut archive = Cursor::new(fetch(agent, SPAIN_FILE)?);
+
+    while let Some(file) = read_zipfile_from_stream(&mut archive)? {
+        if file.name()? == "Prescripcion.xml" {
+            return read_spain(BufReader::new(file), facts);
+        }
+    }
+    bail!("no Prescripcion.xml")
+}
+
+fn read_spain(list: impl BufRead, facts: &mut Facts) -> Result<u64> {
+    let list: SpanishList = quick_xml::de::from_reader(list)?;
+    let month = this_month();
+
+    for medicine in &list.prescription {
+        let codes = medicine.gtin.iter().chain(&medicine.ntin);
+        let values = [
+            (Field::Name, medicine.des_prese.as_str()),
+            (
+                Field::Quantity,
+                medicine.nro_conte.as_deref().unwrap_or_default(),
+            ),
+        ];
+        for code in codes.flat_map(|codes| &codes.codigo) {
+            save(code, &month, values, facts)?;
+        }
+    }
+    Ok(list.prescription.len() as u64)
 }
 
 fn collect_france(agent: &Agent, facts: &mut Facts) -> Result<u64> {
@@ -193,6 +247,22 @@ fn save(
 mod tests {
     use super::*;
     use crate::facts::collected;
+
+    #[test]
+    fn reads_spain() {
+        let list = "<aemps_prescripcion><header/>\
+<prescription><des_prese>AMOXICILINA, 100 viales</des_prese>\
+<nro_conte>100 viales</nro_conte>\
+<ntin><codigo>08470006000458</codigo></ntin></prescription>\
+<prescription><des_prese>Sin código</des_prese></prescription>\
+</aemps_prescripcion>";
+        let facts = collected(|facts| read_spain(list.as_bytes(), facts)).unwrap();
+        assert_eq!(facts.len(), 1);
+        assert_eq!(
+            facts["8470006000458"].fields[&Field::Quantity],
+            "100 viales"
+        );
+    }
 
     #[test]
     fn joins_french_packages() {
