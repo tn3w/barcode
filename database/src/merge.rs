@@ -137,7 +137,13 @@ fn is_other_product(left: &Fact, right: &Fact) -> bool {
         let texts = left.fields.get(&field).zip(right.fields.get(&field));
         texts.is_some_and(|(left, right)| !is_similar(left, right))
     };
-    differ(Field::Name, shares_a_word) && differ(Field::Brand, is_similar_brand)
+    let only_one_is_music = is_music(left.source) != is_music(right.source);
+    differ(Field::Name, shares_a_word)
+        && (only_one_is_music || differ(Field::Brand, is_similar_brand))
+}
+
+fn is_music(source: Source) -> bool {
+    matches!(source, Source::Discogs | Source::Musicbrainz)
 }
 
 fn shares_a_word(left: &str, right: &str) -> bool {
@@ -223,9 +229,16 @@ fn best_candidate<'a>(
         .map(|candidate| agreement(field, candidate, &candidates))
         .collect();
 
-    let best = (0..candidates.len())
-        .max_by_key(|position| (agreements[*position], Reverse(*position)))?;
+    let best = (0..candidates.len()).max_by_key(|position| {
+        let is_readable = !abbreviates_names(candidates[*position].fact.source);
+        let is_preferred = field != Field::Name || is_readable;
+        (is_preferred, agreements[*position], Reverse(*position))
+    })?;
     Some(candidates.swap_remove(best))
+}
+
+fn abbreviates_names(source: Source) -> bool {
+    matches!(source, Source::ArgentinePrices | Source::Uhtt)
 }
 
 fn candidates<'a>(

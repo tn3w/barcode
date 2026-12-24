@@ -99,6 +99,20 @@ fn letters_tell_the_language() {
 }
 
 #[test]
+fn abbreviated_names_are_the_last_choice() {
+    let named = |source, name| fact(source, "", &[(Field::Name, name)]);
+    let receipt = named(Source::ArgentinePrices, "Chocolate KINDER leche CJA-50-gr.");
+    let facts = [
+        receipt.clone(),
+        named(Source::PriceLists, "Kinder leche"),
+        named(Source::OpenFacts, "Kinder Chocolate"),
+    ];
+    let name = |facts: &[Fact]| merge_product(facts).fields[&Field::Name].clone();
+    assert_eq!(name(&facts), "Kinder Chocolate");
+    assert_eq!(name(&[receipt]), "Chocolate KINDER leche CJA-50-gr.");
+}
+
+#[test]
 fn implausible_values_are_dropped() {
     let product = merge_product(&[fact(
         Source::Crawler,
@@ -180,7 +194,21 @@ fn other_products_with_the_same_code_are_ignored() {
         text(&merge_product(&facts), Field::Quantity).map(str::to_owned)
     };
     assert_eq!(quantity("Tesco"), None);
-    assert_eq!(quantity("BELLA-PHON").as_deref(), Some("660 g"));
+    assert_eq!(quantity("BELLA-PHON"), None);
+
+    let bought = |name, brand| {
+        let fields = [(Field::Name, name), (Field::Brand, brand)];
+        fact(Source::Crawler, "a.com", &fields)
+    };
+    let cakes = |brand| {
+        let facts = [
+            bought("Gâteaux fondants", "TESCO"),
+            fact(Source::OpenFacts, "", &cake(brand)),
+        ];
+        text(&merge_product(&facts), Field::Quantity).map(str::to_owned)
+    };
+    assert_eq!(cakes("Tes-co").as_deref(), Some("660 g"));
+    assert_eq!(cakes("Lidl"), None);
 }
 
 #[test]

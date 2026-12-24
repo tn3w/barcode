@@ -28,7 +28,7 @@ Image addresses are only kept in the short form of Open Facts, all others would 
 `build` writes brands that differ only in case, spaces and punctuation in their most common spelling.
 
 Facts with another name and another brand than the chosen ones are about another product with the same
-barcode. They are left out.
+barcode. They are left out. Between music and other products, another name is enough.
 
 ## Format
 
