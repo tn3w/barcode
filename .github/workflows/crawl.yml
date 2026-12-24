@@ -26,14 +26,14 @@ jobs:
     timeout-minutes: 350
     strategy:
       fail-fast: false
-      max-parallel: 16
+      max-parallel: 12
       matrix:
-        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - run: cargo build --release --locked --package crawler
       - run: >-
-          target/release/crawler common-crawl "$CRAWL" ${{ matrix.part }}/16 facts
+          target/release/crawler common-crawl "$CRAWL" ${{ matrix.part }}/12 facts
           --minutes "$MINUTES"
         env:
           CRAWL: ${{ inputs.crawl }}
@@ -52,11 +52,11 @@ jobs:
     timeout-minutes: 350
     strategy:
       fail-fast: false
-      max-parallel: 16
+      max-parallel: 12
       matrix:
-        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - run: cargo build --release --locked --package crawler
       - uses: actions/download-artifact@v8
         with:
@@ -64,7 +64,7 @@ jobs:
           path: known
           merge-multiple: true
       - run: >-
-          target/release/crawler common-crawl "$CRAWL" ${{ matrix.part }}/16 facts
+          target/release/crawler common-crawl "$CRAWL" ${{ matrix.part }}/12 facts
           --hosts-of known --minutes "$MINUTES"
         env:
           CRAWL: ${{ inputs.crawl }}
