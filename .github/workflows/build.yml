@@ -3,7 +3,9 @@ on:
   workflow_dispatch:
     inputs: &inputs
       runs:
-        description: Ids of the runs that made the artifacts facts-*, separated by spaces
+        description: >-
+          Ids of the runs that made the artifacts facts-*, separated by spaces.
+          Only the newest artifact of each dataset is used, but all of the crawler
         required: true
         type: string
   workflow_call:
@@ -39,14 +41,17 @@ jobs:
         run: |
           for run in $RUNS; do
             gh api --paginate "repos/$GH_REPO/actions/runs/$run/artifacts" --jq \
-              '.artifacts[] | select(.name | startswith("facts-")) | .id' >> artifacts
+              '.artifacts[] | "\(.id) \(.name)" | select(contains(" facts-"))' >> found
           done
+          sort --numeric-sort --reverse found |
+            awk '$2 ~ /^facts-(files|hosts|shops)/ || !seen[$2]++ { print $1 }' \
+              > artifacts
           test -s artifacts
           gh release view facts --json assets --jq '.assets[].name' >> artifacts
 
           for artifact in $(cat artifacts); do
             case $artifact in
-              *.zip) gh release download facts --pattern "$artifact" --output artifact.zip ;;
+              *.zip) gh release download facts -p "$artifact" -O artifact.zip ;;
               *) gh api "repos/$GH_REPO/actions/artifacts/$artifact/zip" > artifact.zip ;;
             esac
             for shard in $(seq "$PART" 8 63); do
