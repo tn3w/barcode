@@ -14,6 +14,15 @@ Every source writes facts to `<directory>/<shard>/<name>.ndjson.zst`. `database`
 shards one by one, so no step needs all data in memory or on disk. GitHub Actions does all heavy
 work and publishes the finished file as a release.
 
+Discogs refuses the servers of GitHub. Its facts are collected elsewhere and uploaded to the
+release `facts`, which the build also reads:
+
+```sh
+cargo run --release --package sources discogs facts-discogs
+(cd facts-discogs && zip --quiet --recurse-paths --compression-method store ../discogs.zip .)
+gh release upload facts discogs.zip --clobber
+```
+
 ## Licenses
 
 The code is Apache-2.0. The database is under the

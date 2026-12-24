@@ -42,9 +42,13 @@ jobs:
               '.artifacts[] | select(.name | startswith("facts-")) | .id' >> artifacts
           done
           test -s artifacts
+          gh release view facts --json assets --jq '.assets[].name' >> artifacts
 
           for artifact in $(cat artifacts); do
-            gh api "repos/$GH_REPO/actions/artifacts/$artifact/zip" > artifact.zip
+            case $artifact in
+              *.zip) gh release download facts --pattern "$artifact" --output artifact.zip ;;
+              *) gh api "repos/$GH_REPO/actions/artifacts/$artifact/zip" > artifact.zip ;;
+            esac
             for shard in $(seq "$PART" 8 63); do
               mkdir -p "facts/$shard"
               unzip -q artifact.zip "$shard/*" -d extracted
