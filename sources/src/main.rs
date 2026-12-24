@@ -3,6 +3,7 @@ mod clean;
 mod discogs;
 mod download;
 mod facts;
+mod musicbrainz;
 mod nudger;
 mod open_facts;
 mod open_product_data;
@@ -20,6 +21,7 @@ sources open-facts <directory>
 sources discogs <directory>
 sources open-product-data <directory>
 sources bnf <directory>
+sources musicbrainz <directory>
 sources web-data-commons <part>/<parts> <directory>";
 
 fn main() -> Result<()> {
@@ -41,6 +43,7 @@ fn main() -> Result<()> {
                 "discogs" => discogs::collect,
                 "open-product-data" => open_product_data::collect,
                 "bnf" => bnf::collect,
+                "musicbrainz" => musicbrainz::collect,
                 _ => bail!("{USAGE}"),
             };
             let mut facts = Facts::create(Path::new(directory), kind)?;

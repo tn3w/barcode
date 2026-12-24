@@ -27,6 +27,7 @@ pub enum Source {
     Discogs,
     OpenProductData,
     Bnf,
+    Musicbrainz,
 }
 
 #[derive(

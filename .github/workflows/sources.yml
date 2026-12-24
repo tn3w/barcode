@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        kind: [nudger, open-facts, discogs, open-product-data, bnf]
+        kind: [nudger, open-facts, discogs, open-product-data, bnf, musicbrainz]
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:
