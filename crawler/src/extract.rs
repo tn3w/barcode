@@ -223,7 +223,7 @@ impl<'a> Products<'a> {
             }
             _ => plain_text(value)?,
         };
-        text::clean(field, &raw)
+        products::clean(field, &raw)
     }
 
     fn find_image(&self, value: &Value) -> Option<String> {

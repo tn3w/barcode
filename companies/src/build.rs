@@ -151,7 +151,8 @@ fn owner(
 }
 
 impl Directory {
-    fn add(&mut self, company: Company) -> u32 {
+    fn add(&mut self, mut company: Company) -> u32 {
+        company.name = company.name.trim().to_owned();
         let identity = [&company.lei, &company.wikidata]
             .into_iter()
             .flatten()

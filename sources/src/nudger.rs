@@ -12,12 +12,41 @@ use crate::facts::Facts;
 
 const MANIFEST: &str = "https://data.nudger.fr/manifest.json";
 const DATASET: &str = "https://data.nudger.fr/gtin-open-data.zip";
+const COLUMNS: usize = 4;
 const ZIP_HEADER: usize = 30;
 const DEFLATE: u16 = 8;
 const PREFIX_INVENTED_BY_SHOPS: u64 = 300;
 const SECOND_HAND: &str = "[produit d'occasion]";
 const SECOND_HAND_SHOP: &str = "BACK2CAR";
 const NOT_BRANDS: [&str; 2] = ["UNIVERSAL", "UNIVERSEL"];
+const FRENCH_WORDS: [&str; 25] = [
+    "avec", "blanc", "blanche", "bleu", "bébé", "coque", "des", "du", "enfant", "et",
+    "femme", "gris", "homme", "housse", "les", "noir", "noire", "pièces", "pour",
+    "rouge", "sans", "une", "vert", "à", "étui",
+];
+const LOST_LETTERS: [(&str, &str); 21] = [
+    ("n?ud", "nœud"),
+    ("bo?te", "boîte"),
+    ("no?l", "noël"),
+    ("c?ur", "cœur"),
+    ("s?ur", "sœur"),
+    ("b?uf", "bœuf"),
+    ("v?ux", "vœux"),
+    ("gar?on", "garçon"),
+    ("fran?ais", "français"),
+    ("cale?on", "caleçon"),
+    ("per?age", "perçage"),
+    ("balan?oire", "balançoire"),
+    ("entra?ne", "entraîne"),
+    ("cha?ne", "chaîne"),
+    ("rafra?ch", "rafraîch"),
+    ("dr?le", "drôle"),
+    ("contr?le", "contrôle"),
+    ("dipl?me", "diplôme"),
+    ("pi?ce", "pièce"),
+    ("v?tement", "vêtement"),
+    ("imperm?able", "imperméable"),
+];
 const LENGTH_OF_CUT_NAMES: usize = 185;
 const LONGEST_SHORTENED_NAME: usize = 120;
 const SHORTEST_SHORTENED_NAME: usize = 40;
@@ -96,7 +125,7 @@ fn read_rows(table: impl Read, facts: &mut Facts) -> Result<u64> {
 fn read_product(
     code: &str,
     month: &str,
-    values: [(Field, &str); 4],
+    values: [(Field, &str); COLUMNS],
 ) -> Result<Fact, Skipped> {
     let gtin = clean::product(code)?;
     if is_invented(gtin) {
@@ -112,11 +141,41 @@ fn read_product(
     }
 
     let values = values.map(|(field, text)| match field {
-        Field::Name => (field, shorten(text)),
-        Field::Brand if NOT_BRANDS.contains(&text) => (field, ""),
-        _ => (field, text),
+        Field::Name => (field, restore_letters(shorten(text))),
+        Field::Brand if NOT_BRANDS.contains(&text) => (field, String::new()),
+        _ => (field, text.to_owned()),
     });
-    clean::fact(gtin, Source::Nudger, month, values)
+    let mut fact = clean::fact(gtin, Source::Nudger, month, values)?;
+    if fact
+        .fields
+        .get(&Field::Name)
+        .is_some_and(|name| is_french(name))
+    {
+        fact.fields.insert(Field::Language, "fr".into());
+    }
+    Ok(fact)
+}
+
+fn is_french(name: &str) -> bool {
+    let name = name.to_lowercase();
+    let mut words = name.split(|letter: char| !letter.is_alphanumeric());
+    words.any(|word| FRENCH_WORDS.contains(&word))
+}
+
+fn restore_letters(name: &str) -> String {
+    if !name.contains('?') {
+        return name.to_owned();
+    }
+    LOST_LETTERS
+        .iter()
+        .fold(name.to_owned(), |name, (damaged, restored)| {
+            name.replace(damaged, restored)
+                .replace(&capitalize(damaged), &capitalize(restored))
+        })
+}
+
+fn capitalize(word: &str) -> String {
+    format!("{}{}", word[..1].to_uppercase(), &word[1..])
 }
 
 fn is_invented(gtin: Gtin) -> bool {
@@ -202,6 +261,13 @@ mod tests {
         assert_eq!(used.err(), Some(Skipped::SecondHand));
         assert_eq!(read("3600530970292", "Phare").unwrap().fields.len(), 1);
         assert!(read("9771234567898", "Magazine").is_ok());
+    }
+
+    #[test]
+    fn restores_letters_and_recognizes_french() {
+        assert_eq!(restore_letters("Bo?te à n?uds ?"), "Boîte à nœuds ?");
+        assert!(is_french("Coque Pour iPhone"));
+        assert!(!is_french("DJ Shadow - Endtroducing"));
     }
 
     #[test]

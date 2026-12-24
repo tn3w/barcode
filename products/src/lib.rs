@@ -1,3 +1,4 @@
+mod clean;
 mod countries;
 mod fact;
 mod gtin;
@@ -5,6 +6,7 @@ mod labels;
 mod placeholders;
 mod shards;
 
+pub use clean::{clean, round};
 pub use countries::{IssuingCountry, issuing_country};
 pub use fact::{Fact, Field, Source};
 pub use gtin::{BarcodeType, Gtin};

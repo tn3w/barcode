@@ -60,8 +60,18 @@ async fn product(State(store): State<Arc<Store>>, Path(text): Path<String>) -> A
 }
 
 fn find(data: &Data, gtin: Gtin) -> anyhow::Result<Option<Map<String, Value>>> {
-    let product = data.database.lookup(gtin)?;
-    Ok(product.map(|product| answer::product(&product, &data.companies)))
+    if let Some(product) = data.database.lookup(gtin)? {
+        return Ok(Some(answer::product(&product, &data.companies)));
+    }
+    let Some(unit) = gtin.unit_in_case() else {
+        return Ok(None);
+    };
+    let unit = data.database.lookup(unit)?;
+    Ok(unit.map(|unit| {
+        let mut answer = answer::product(&unit, &data.companies);
+        answer.insert("case_gtin".into(), gtin.to_string().into());
+        answer
+    }))
 }
 
 #[derive(Deserialize)]

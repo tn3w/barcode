@@ -7,6 +7,8 @@ publish.workspace = true
 
 [dependencies]
 anyhow.workspace = true
+encoding_rs = "0.8"
+htmlize = { version = "1", features = ["unescape"] }
 serde.workspace = true
 serde_json.workspace = true
 zstd.workspace = true

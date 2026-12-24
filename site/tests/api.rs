@@ -311,6 +311,15 @@ async fn pages_escape_data() {
 }
 
 #[tokio::test]
+async fn finds_the_product_in_an_unknown_case() {
+    let (_directory, store) = store("Stift");
+    let (status, _, body) = get(&store, "/api/gtin/14006381333938").await;
+    let answer = assert_described("Product", &body);
+    assert_eq!((status, &answer["gtin"]), (200, &json!(PEN)));
+    assert_eq!(answer["case_gtin"], "14006381333938");
+}
+
+#[tokio::test]
 async fn names_the_company() {
     let (directory, store) = store("Stift");
     let company = json!({

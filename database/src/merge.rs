@@ -381,10 +381,25 @@ fn language_of(name: &Candidate, facts: &[Fact]) -> Option<String> {
         let other = fact.fields.get(&Field::Name);
         other.is_some_and(|other| other.trim() == name.text)
     });
-    own.and_then(|own| language_code(own)).or_else(|| {
+    let stated = own.and_then(|own| language_code(own)).or_else(|| {
         let best = best_candidate(Field::Language, same_name)?;
         language_code(best.text)
-    })
+    });
+    stated.or_else(|| language_of_letters(name.text).map(str::to_owned))
+}
+
+fn language_of_letters(name: &str) -> Option<&'static str> {
+    let mut languages = name.chars().filter_map(|letter| match letter {
+        '\u{3040}'..='\u{30ff}' => Some("ja"),
+        '\u{ac00}'..='\u{d7af}' => Some("ko"),
+        '\u{5d0}'..='\u{5ea}' => Some("he"),
+        '\u{e01}'..='\u{e5b}' => Some("th"),
+        'ά'..='ώ' if letter != 'μ' => Some("el"),
+        _ => None,
+    });
+    let first = languages.next()?;
+    let is_word = languages.filter(|language| *language == first).count() >= 2;
+    is_word.then_some(first)
 }
 
 fn drop_repeated_model(fields: &mut BTreeMap<Field, String>) {

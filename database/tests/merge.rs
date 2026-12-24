@@ -87,6 +87,18 @@ fn language_and_website_belong_to_the_name() {
 }
 
 #[test]
+fn letters_tell_the_language() {
+    let language = |name| {
+        let product = merge_product(&[fact(Source::Nudger, "", &[(Field::Name, name)])]);
+        text(&product, Field::Language).map(str::to_owned)
+    };
+    assert_eq!(language("코트 Acme").as_deref(), None);
+    assert_eq!(language("스트라이프 코트").as_deref(), Some("ko"));
+    assert_eq!(language("スポーツ ソックス").as_deref(), Some("ja"));
+    assert_eq!(language("Kabel 5 µm Ωμ"), None);
+}
+
+#[test]
 fn implausible_values_are_dropped() {
     let product = merge_product(&[fact(
         Source::Crawler,

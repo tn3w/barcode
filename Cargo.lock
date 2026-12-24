@@ -465,7 +465,6 @@ dependencies = [
  "clap",
  "encoding_rs",
  "flate2",
- "htmlize",
  "jiff",
  "memchr",
  "products",
@@ -1662,6 +1661,8 @@ name = "products"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "encoding_rs",
+ "htmlize",
  "serde",
  "serde_json",
  "tempfile",
@@ -2118,7 +2119,6 @@ dependencies = [
  "csv",
  "encoding_rs",
  "flate2",
- "htmlize",
  "products",
  "quick-xml",
  "serde",

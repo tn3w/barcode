@@ -243,7 +243,7 @@
           },
           "category": {
             "type": "string",
-            "description": "Category, in the words of the source"
+            "description": "Category in the words and the language of the source. derived.category is the same for all sources and languages."
           },
           "category_id": {
             "type": "string",
@@ -766,10 +766,20 @@
           },
           "issuing_country": {
             "type": "string",
-            "description": "Country of the GS1 organisation that issued the prefix of the barcode. This is NOT the country of origin: companies make products anywhere.",
+            "description": "Country of the GS1 organisation that issued the prefix of the barcode. This is NOT the country of origin: companies make products anywhere. Some sellers on marketplaces invent barcodes, so with confidence low it may be wrong.",
             "examples": [
               "Germany"
             ]
+          },
+          "unit_gtin": {
+            "type": "string",
+            "description": "Barcode of the single product in this case, calculated from the barcode of the case. It may be unknown here.",
+            "pattern": "^([0-9]{8}|[0-9]{13})$"
+          },
+          "case_gtin": {
+            "type": "string",
+            "description": "Barcode of the case you asked for. The case itself is unknown, so this answer describes the single product in it.",
+            "pattern": "^[0-9]{14}$"
           },
           "barcode_type": {
             "type": "string",

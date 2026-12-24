@@ -49,6 +49,14 @@ impl Gtin {
         self.0
     }
 
+    pub fn unit_in_case(self) -> Option<Self> {
+        if self.barcode_type() != BarcodeType::Case {
+            return None;
+        }
+        let start = self.0 % 10_000_000_000_000 / 10 * 10;
+        (0..10).find_map(|digit| Self::from_number(start + digit))
+    }
+
     pub fn is_book(self) -> bool {
         matches!(self.0 / 10_000_000_000, 978 | 979)
     }
@@ -151,6 +159,13 @@ mod tests {
         }
         assert_eq!(Gtin::from_upc_e("01234566"), None);
         assert_eq!(Gtin::from_upc_e("96385074"), None);
+    }
+
+    #[test]
+    fn finds_the_unit_in_a_case() {
+        let unit = |code| Gtin::parse(code).unwrap().unit_in_case();
+        assert_eq!(unit("10614141000415"), Gtin::parse("0614141000418"));
+        assert_eq!(unit("0614141000418"), None);
     }
 
     #[test]

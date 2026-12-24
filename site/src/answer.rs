@@ -82,6 +82,9 @@ pub fn product(product: &Product, companies: &Companies) -> Map<String, Value> {
     }
     let barcode_type = json!(product.gtin.barcode_type());
     answer.insert("barcode_type".into(), barcode_type);
+    if let Some(unit) = product.gtin.unit_in_case() {
+        answer.insert("unit_gtin".into(), unit.to_string().into());
+    }
     let completeness = completeness(&answer, is_food(product));
     answer.insert("completeness".into(), completeness.into());
     answer.insert("sources".into(), json!(product.sources));

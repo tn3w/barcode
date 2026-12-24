@@ -17,6 +17,7 @@ const DEVICES: Table = Table {
     codes: &["PrimaryDI"],
     month: Some("publicVersionDate"),
     fields: &[
+        (Field::Name, "brandName"),
         (Field::Name, "deviceDescription"),
         (Field::Brand, "brandName"),
         (Field::Manufacturer, "companyName"),
@@ -51,6 +52,7 @@ mod tests {
 
     const TABLE: &str = "\
 PrimaryDI|publicVersionDate|brandName|versionModelNumber|companyName|deviceDescription
+00887868544699|2023-11-02|SMOOTH PEG|131227008|Biomet|
 07332339212087|2023-11-02|STILLE|111-21477-8|Stille AB|OSTEOTOME 8\" 18 cm
 EMKAR41RT9|2023-11-02|MEDENTiKA|R 41 RT|MEDENTiKA GmbH|Guide sleeve";
 
@@ -59,7 +61,8 @@ EMKAR41RT9|2023-11-02|MEDENTiKA|R 41 RT|MEDENTiKA GmbH|Guide sleeve";
         let facts = collected(|facts| read_devices(TABLE.as_bytes(), facts)).unwrap();
         let device = &facts["7332339212087"];
 
-        assert_eq!(facts.len(), 1);
+        assert_eq!(facts.len(), 2);
+        assert_eq!(facts["0887868544699"].fields[&Field::Name], "SMOOTH PEG");
         assert_eq!(device.month, "2023-11");
         assert_eq!(device.fields[&Field::Name], "OSTEOTOME 8\" 18 cm");
         assert_eq!(device.fields[&Field::Model], "111-21477-8");

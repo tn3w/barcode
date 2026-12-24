@@ -23,6 +23,7 @@ const COLUMNS: [&str; 7] = [
     "BrandID",
     "BrandName",
 ];
+const SMALLEST_ISSUED: u64 = 10_000_000;
 const UNSORTED: &str = "Неклассифицированные";
 
 pub fn collect(facts: &mut Facts) -> Result<()> {
@@ -74,6 +75,9 @@ fn read_product(row: &StringRecord) -> Result<Fact, Skipped> {
         (Field::Name, name),
     ];
     let gtin: Gtin = clean::product(code)?;
+    if gtin.number() < SMALLEST_ISSUED {
+        return Err(Skipped::StoreInternal);
+    }
     clean::fact(gtin, Source::Uhtt, MONTH, values)
 }
 
@@ -93,7 +97,10 @@ fn category(path: &str) -> String {
     if path.starts_with(UNSORTED) {
         return String::new();
     }
-    path.replace(" (folder)", "").replace('/', " > ")
+    let path = path.replace(" (folder)", "");
+    let mut names: Vec<&str> = path.split('/').map(str::trim).collect();
+    names.dedup();
+    names.join(" > ")
 }
 
 #[cfg(test)]
@@ -126,6 +133,7 @@ ID\tUPCEAN\tName\tCategoryID\tCategoryName\tBrandID\tBrandName
             "Хомут р 6.6 стандартный, 4.8x430, белый дкс"
         );
         assert_eq!(clamp[&Field::Category], "Инструменты > Хомут");
+        assert_eq!(category("Косметика (folder)/Косметика"), "Косметика");
         assert_eq!(clamp[&Field::Language], "ru");
         assert_eq!(facts["0097421441000"].fields.len(), 1);
     }
