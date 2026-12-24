@@ -2,7 +2,6 @@ mod argentine_prices;
 mod bnf;
 mod clean;
 mod discogs;
-mod download;
 mod eu_medical_devices;
 mod facts;
 mod food_data_central;
@@ -28,6 +27,7 @@ use std::path::Path;
 use anyhow::{Result, bail};
 
 use crate::facts::Facts;
+use sources::download;
 
 const USAGE: &str = "sources nudger <directory>
 sources open-facts <directory>

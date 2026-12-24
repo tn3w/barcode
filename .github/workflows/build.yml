@@ -83,7 +83,7 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
-      - run: cargo build --release --locked --package database
+      - run: cargo build --release --locked --package database --package companies
       - uses: actions/download-artifact@v8
         with:
           pattern: merged-*
@@ -101,15 +101,21 @@ jobs:
           target/release/database check products.db
           3017620422003 5449000000996 7622210449283
 
+      - name: Find the companies
+        continue-on-error: true
+        timeout-minutes: 30
+        run: target/release/companies products.db companies.db
+
       - name: Publish
         run: |
           mkdir release
+          if test -f companies.db; then mv companies.db release/; fi
           target/release/database metadata products.db > release/metadata.json
           sha256sum products.db > release/SHA256SUMS
           split --bytes=1900M --numeric-suffixes --suffix-length=3 \
             products.db release/products.db.
           rm products.db
-          (cd release && sha256sum products.db.* metadata.json >> SHA256SUMS)
+          (cd release && sha256sum [cmp]* >> SHA256SUMS)
 
           tag="data-$(jq --raw-output .built release/metadata.json)"
           if gh release view "$tag" > /dev/null 2>&1; then

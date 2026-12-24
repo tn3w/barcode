@@ -9,6 +9,7 @@ What is behind a barcode? An open database of products by GTIN (EAN, UPC), built
 | `crawler` | Collects schema.org product data from Common Crawl and from shops |
 | `database` | Merges facts into one small file and reads it |
 | `details` | Reads a category and measures out of names, with a small classifier |
+| `companies` | Finds the company behind a product, see its [README](companies/README.md) |
 | `site` | API and page |
 
 Every source writes facts to `<directory>/<shard>/<name>.ndjson.zst`. `database` merges the 64
@@ -74,3 +75,7 @@ It also contains these official registers:
 | `safety-gate` | [Safety Gate](https://ec.europa.eu/safety-gate-alerts), European Commission: products with a safety alert | [CC0](https://data.europa.eu/data/datasets/rapex-rapid-alert-system-non-food) |
 
 All registers were changed: only barcodes and a few fields are taken, and texts are cleaned.
+
+The companies in `companies.db` come from [GLEIF](https://www.gleif.org/en/about/open-data),
+[Wikidata](https://www.wikidata.org/wiki/Wikidata:Copyright) and [openFDA](https://open.fda.gov/license/),
+all CC0, and from EUDAMED.

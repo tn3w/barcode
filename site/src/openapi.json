@@ -233,6 +233,10 @@
             "type": "string",
             "description": "Manufacturer"
           },
+          "company": {
+            "description": "Company behind the manufacturer or the brand of this product. Left out when it is not certain.",
+            "$ref": "#/components/schemas/Company"
+          },
           "model": {
             "type": "string",
             "description": "Model or number of the manufacturer"
@@ -796,6 +800,61 @@
           "confidence"
         ]
       },
+      "Company": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name if a register knows it, otherwise the usual name"
+          },
+          "country": {
+            "type": "string",
+            "description": "ISO 3166-1 code of the country of the headquarters",
+            "pattern": "^[A-Z]{2}$"
+          },
+          "address": {
+            "type": "string",
+            "description": "Headquarters, at least the city"
+          },
+          "website": {
+            "type": "string",
+            "description": "Website"
+          },
+          "industry": {
+            "type": "string",
+            "description": "Industry, in English",
+            "examples": [
+              "food industry"
+            ]
+          },
+          "parent": {
+            "type": "string",
+            "description": "Name of the company that owns or controls it"
+          },
+          "lei": {
+            "type": "string",
+            "description": "Legal Entity Identifier, ISO 17442",
+            "pattern": "^[0-9A-Z]{20}$"
+          },
+          "register_number": {
+            "type": "string",
+            "description": "Number in the business register of its country"
+          },
+          "vat_number": {
+            "type": "string",
+            "description": "VAT number, with the code of the country"
+          },
+          "wikidata": {
+            "type": "string",
+            "description": "Identifier at Wikidata",
+            "pattern": "^Q[0-9]+$"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
       "Label": {
         "type": "object",
         "additionalProperties": false,
@@ -842,7 +901,7 @@
       "Derived": {
         "type": "object",
         "additionalProperties": false,
-        "description": "Read out of the name and brand by a program. No source states it and about one in ten categories is wrong.",
+        "description": "Worked out by a program. No source states it and about one in ten categories is wrong.",
         "properties": {
           "category": {
             "type": "object",
@@ -940,6 +999,10 @@
           "size": {
             "type": "string",
             "description": "Size of clothes or shoes"
+          },
+          "company": {
+            "description": "Probable company or brand, only for products without a known brand and manufacturer: nearly all known products whose barcodes start with the same digits belong to it. In tests 1 in 100 was wrong, 1 in 20 of foods.",
+            "$ref": "#/components/schemas/Company"
           }
         }
       },

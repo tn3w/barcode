@@ -11,6 +11,7 @@ askama = "0.16"
 axum = { version = "0.8", default-features = false, features = [
     "http1", "json", "query", "tokio",
 ] }
+companies.workspace = true
 database.workspace = true
 details = { path = "../details" }
 products.workspace = true
@@ -21,6 +22,7 @@ tokio = { version = "1", features = ["macros", "net", "rt", "signal", "sync", "t
 [dev-dependencies]
 jsonschema = { version = "0.48", default-features = false }
 tempfile = "3"
+zstd.workspace = true
 tower = { version = "0.5", features = ["util"] }
 
 [lints]

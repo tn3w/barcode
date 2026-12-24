@@ -94,6 +94,21 @@ impl Database {
         Ok(products)
     }
 
+    pub fn products(&self) -> impl Iterator<Item = Result<Product>> {
+        self.index.iter().flat_map(|position| {
+            self.read_products(position)
+                .unwrap_or_else(|error| vec![Err(error)])
+        })
+    }
+
+    fn read_products(&self, position: &BlockPosition) -> Result<Vec<Result<Product>>> {
+        let bytes = self.read_block(position)?;
+        let block = Block::decode(&bytes, position.first, &self.metadata)?;
+        Ok((0..block.gtins.len())
+            .map(|position| block.product(position))
+            .collect())
+    }
+
     pub fn check(&self) -> Result<()> {
         let mut count = 0;
         let mut previous = None;

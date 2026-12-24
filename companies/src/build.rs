@@ -1,0 +1,178 @@
+use std::collections::{HashMap, HashSet};
+use std::fs::File;
+use std::path::Path;
+
+use anyhow::Result;
+use chrono::Utc;
+use database::{Database, Product};
+use products::Field;
+use serde_json::value::to_raw_value;
+
+use crate::Companies;
+use crate::company::Company;
+use crate::names::{is_brand, normalize, shares_a_word};
+use crate::prefixes::{Prefix, find_prefixes, payload};
+use crate::registers::Registers;
+use crate::survey::{HOME_SHARE, Occurrence, Survey};
+use crate::wikidata::Wikidata;
+
+const COMPRESSION: i32 = 19;
+
+#[derive(Default)]
+struct Directory {
+    companies: Vec<Company>,
+    positions: HashMap<String, u32>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash)]
+enum Owner {
+    Company(u32),
+    Brand(String),
+}
+
+pub fn build(database: &Database, output: &Path) -> Result<()> {
+    let survey = Survey::of(database)?;
+    let wikidata = Wikidata::collect(|name| survey.brands.contains_key(name))?;
+    let leis: HashSet<String> = wikidata
+        .companies()
+        .filter_map(|company| company.lei.clone())
+        .collect();
+    let registers = Registers::collect(|name| survey.contains(name), &leis)?;
+    let by_lei: HashMap<&str, &Company> = wikidata
+        .companies()
+        .filter_map(|company| Some((company.lei.as_deref()?, company)))
+        .collect();
+
+    let from_registers = |name: &str, occurrence: &Occurrence| {
+        let company = registers.find(name, |country| {
+            occurrence.share_registered_in(country) >= HOME_SHARE
+        })?;
+        let lei = company.lei.as_deref().unwrap_or_default();
+        let known = by_lei.get(lei).map(|known| (*known).clone());
+        Some(company.completed_by(known.unwrap_or_default()))
+    };
+    let namesakes = |name: &str| registers.namesakes.get(name).copied().unwrap_or(0);
+    let mut directory = Directory::default();
+    let mut manufacturers = HashMap::new();
+    let mut brands = HashMap::new();
+
+    for (name, occurrence) in &survey.manufacturers {
+        if let Some(company) = from_registers(name, occurrence) {
+            manufacturers.insert(name.as_str().into(), directory.add(company));
+        }
+    }
+    for (name, occurrence) in &survey.brands {
+        let known = wikidata
+            .find(name, occurrence, namesakes(name))
+            .map(|company| with_register(company, occurrence, &registers));
+        if let Some(company) = known.or_else(|| from_registers(name, occurrence)) {
+            brands.insert(name.as_str().into(), directory.add(company));
+        }
+    }
+
+    let mut companies = Companies {
+        built: Utc::now().date_naive().to_string(),
+        companies: Vec::new(),
+        manufacturers,
+        brands,
+        prefixes: Vec::new(),
+    };
+    let mut spellings = HashMap::new();
+    let owned = database.products().filter_map(|product| match product {
+        Ok(product) => owner(&companies, &product, &mut spellings).map(Ok),
+        Err(error) => Some(Err(error)),
+    });
+    for Prefix { first, last, owner } in find_prefixes(owned)? {
+        let position = match owner {
+            Owner::Company(position) => position,
+            Owner::Brand(name) => directory.add(Company {
+                name: spellings[&name].clone(),
+                ..Company::default()
+            }),
+        };
+        companies.prefixes.push((first, last, position));
+    }
+
+    let values = directory.companies.iter().map(to_raw_value);
+    companies.companies = values.collect::<Result<_, _>>()?;
+    println!(
+        "{} companies, {} manufacturers, {} brands, {} prefixes",
+        companies.companies.len(),
+        companies.manufacturers.len(),
+        companies.brands.len(),
+        companies.prefixes.len()
+    );
+    companies.write(output)
+}
+
+fn with_register(
+    company: &Company,
+    occurrence: &Occurrence,
+    registers: &Registers,
+) -> Company {
+    let lei = company.lei.as_ref();
+    let Some(entity) = lei.and_then(|lei| registers.by_lei.get(lei)) else {
+        return company.clone();
+    };
+    let entity_country = entity.country.as_deref().unwrap_or_default();
+    let is_same_country = match &company.country {
+        Some(country) => country == entity_country,
+        None => occurrence.share_registered_in(entity_country) >= HOME_SHARE,
+    };
+    if is_same_country && shares_a_word(&entity.name, &company.name) {
+        return entity.clone().completed_by(company.clone());
+    }
+    Company {
+        lei: None,
+        ..company.clone()
+    }
+}
+
+fn owner(
+    companies: &Companies,
+    product: &Product,
+    spellings: &mut HashMap<String, String>,
+) -> Option<(u64, Owner)> {
+    let payload = payload(product.gtin)?;
+    if let Some((_, position)) = companies.find_by_name(product) {
+        return Some((payload, Owner::Company(position)));
+    }
+
+    let brand = product.fields.get(&Field::Brand);
+    let text = brand.or(product.fields.get(&Field::Manufacturer))?;
+    let name = normalize(text);
+    if !is_brand(&name) {
+        return None;
+    }
+    spellings
+        .entry(name.clone())
+        .or_insert_with(|| text.clone());
+    Some((payload, Owner::Brand(name)))
+}
+
+impl Directory {
+    fn add(&mut self, company: Company) -> u32 {
+        let identity = [&company.lei, &company.wikidata]
+            .into_iter()
+            .flatten()
+            .next();
+        let identity = identity.cloned().unwrap_or_else(|| {
+            format!("{} {:?}", normalize(&company.name), company.country)
+        });
+        let next = self.companies.len() as u32;
+        let position = *self.positions.entry(identity).or_insert(next);
+        if position == next {
+            self.companies.push(company);
+        }
+        position
+    }
+}
+
+impl Companies {
+    fn write(&self, path: &Path) -> Result<()> {
+        let mut file = zstd::Encoder::new(File::create(path)?, COMPRESSION)?;
+        serde_json::to_writer(&mut file, self)?;
+        file.finish()?;
+        Ok(())
+    }
+}

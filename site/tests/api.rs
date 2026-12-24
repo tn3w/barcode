@@ -46,10 +46,22 @@ fn fact(barcode: &str, name: &str) -> Fact {
 }
 
 fn write_database(directory: &Path, name: &str) {
+    write_facts(directory, |barcode| fact(barcode, name));
+}
+
+fn write_database_with_brand(directory: &Path, brand: &str) {
+    write_facts(directory, |barcode| {
+        let mut fact = fact(barcode, "Stift");
+        fact.fields.insert(Field::Brand, brand.into());
+        fact
+    });
+}
+
+fn write_facts(directory: &Path, fact: impl Fn(&str) -> Fact) {
     let (facts, merged) = (directory.join("facts"), directory.join("merged"));
     let mut writer = ShardWriter::create(&facts, "test").unwrap();
     for barcode in [PEN, "4006381333948", "4006381333955"] {
-        writer.write(&fact(barcode, name)).unwrap();
+        writer.write(&fact(barcode)).unwrap();
     }
     writer.finish().unwrap();
 
@@ -63,10 +75,26 @@ fn write_database(directory: &Path, name: &str) {
     fs::rename(new, directory.join("products.db")).unwrap();
 }
 
+fn write_companies(directory: &Path, companies: &Value) {
+    let file = fs::File::create(directory.join("companies.db")).unwrap();
+    zstd::stream::copy_encode(companies.to_string().as_bytes(), file, 0).unwrap();
+}
+
 fn store(name: &str) -> (TempDir, Arc<Store>) {
     let directory = TempDir::new().unwrap();
     write_database(directory.path(), name);
-    let store = Store::open(&directory.path().join("products.db")).unwrap();
+    write_companies(
+        directory.path(),
+        &json!({
+            "built": "2026-12-24",
+            "companies": [],
+            "manufacturers": {},
+            "brands": {},
+            "prefixes": [],
+        }),
+    );
+    let paths = ["products.db", "companies.db"].map(|file| directory.path().join(file));
+    let store = Store::open(&paths[0], &paths[1]).unwrap();
     (directory, store)
 }
 
@@ -244,6 +272,44 @@ async fn pages_escape_data() {
     let (status, _, page) = get(&store, "/").await;
     assert_eq!(status, 200);
     assert!(page.contains("Open Food Facts") && page.contains("Open Database License"));
+}
+
+#[tokio::test]
+async fn names_the_company() {
+    let (directory, store) = store("Stift");
+    let company = json!({
+        "name": "Schwan-STABILO Schwanhäußer GmbH & Co. KG",
+        "country": "DE",
+        "address": "Schwanweg 1, 90562 Heroldsberg",
+        "wikidata": "Q1377766",
+    });
+    let mut companies = json!({
+        "built": "2026-12-24",
+        "companies": [company],
+        "manufacturers": {},
+        "brands": {},
+        "prefixes": [[400_638_100_000_u64, 400_638_199_999_u64, 0]],
+    });
+    let ask = async || {
+        store.refresh().unwrap();
+        let (_, _, body) = get(&store, &format!("/api/gtin/{PEN}")).await;
+        assert_described("Product", &body)
+    };
+
+    write_companies(directory.path(), &companies);
+    let answer = ask().await;
+    assert_eq!(answer["derived"]["company"], company);
+    assert_eq!(answer.get("company"), None);
+
+    write_database_with_brand(directory.path(), "Stabilo");
+    companies["brands"]["stabilo"] = 0.into();
+    write_companies(directory.path(), &companies);
+    assert_eq!(ask().await["company"], company);
+
+    write_database_with_brand(directory.path(), "Other");
+    let answer = ask().await;
+    assert_eq!(answer.get("company"), None);
+    assert_eq!(answer["derived"].get("company"), None);
 }
 
 #[tokio::test]

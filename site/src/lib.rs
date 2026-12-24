@@ -1,6 +1,5 @@
 mod answer;
 mod barcode;
-mod countries;
 mod failure;
 mod pages;
 mod store;
@@ -17,9 +16,10 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use products::Gtin;
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use crate::failure::Failure;
+use crate::store::Data;
 pub use crate::store::Store;
 
 const CACHE: HeaderValue = HeaderValue::from_static("public, max-age=3600");
@@ -54,9 +54,14 @@ async fn add_cache(mut response: Response) -> Response {
 
 async fn product(State(store): State<Arc<Store>>, Path(text): Path<String>) -> Answer {
     let gtin = barcode::parse(&text)?;
-    let product = store.read(move |database| database.lookup(gtin)).await?;
-    let product = product.ok_or_else(|| barcode::unknown(gtin))?;
-    Ok(Json(answer::product(&product).into()))
+    let answer = store.read(move |data| find(data, gtin)).await?;
+    let answer = answer.ok_or_else(|| barcode::unknown(gtin))?;
+    Ok(Json(answer.into()))
+}
+
+fn find(data: &Data, gtin: Gtin) -> anyhow::Result<Option<Map<String, Value>>> {
+    let product = data.database.lookup(gtin)?;
+    Ok(product.map(|product| answer::product(&product, &data.companies)))
 }
 
 #[derive(Deserialize)]
@@ -76,15 +81,15 @@ async fn batch(
         return Err(Failure::invalid("invalid_request", message));
     }
 
-    let results = store.read(move |database| {
+    let results = store.read(move |data| {
         let results = barcodes.into_iter().map(|text| {
             let product = match barcode::parse(&text) {
-                Ok(gtin) => database.lookup(gtin)?.ok_or(barcode::unknown(gtin)),
+                Ok(gtin) => find(data, gtin)?.ok_or(barcode::unknown(gtin)),
                 Err(failure) => Err(failure),
             };
             Ok(match product {
                 Ok(product) => {
-                    json!({"barcode": text, "product": answer::product(&product)})
+                    json!({"barcode": text, "product": product})
                 }
                 Err(failure) => json!({"barcode": text, "failure": failure.json()}),
             })
@@ -119,16 +124,24 @@ async fn prefix(
         first = cursor.ok_or_else(wrong)? + 1;
     }
 
-    let mut products = store
-        .read(move |database| database.range(first, last, limit + 1))
-        .await?;
-    let has_more = products.len() > limit;
-    products.truncate(limit);
+    let (answers, next_cursor) = store
+        .read(move |data| {
+            let mut products = data.database.range(first, last, limit + 1)?;
+            let has_more = products.len() > limit;
+            products.truncate(limit);
 
-    let answers: Vec<_> = products.iter().map(answer::product).collect();
+            let last = products.last().filter(|_| has_more);
+            let next_cursor = last.map(|product| product.gtin.to_string());
+            let answers = products
+                .iter()
+                .map(|product| answer::product(product, &data.companies));
+            Ok((answers.collect::<Vec<_>>(), next_cursor))
+        })
+        .await?;
+
     let mut answer = json!({"prefix": digits, "products": answers});
-    if let Some(product) = products.last().filter(|_| has_more) {
-        answer["next_cursor"] = product.gtin.to_string().into();
+    if let Some(cursor) = next_cursor {
+        answer["next_cursor"] = cursor.into();
     }
     Ok(Json(answer))
 }
@@ -152,7 +165,7 @@ fn prefix_range(digits: &str) -> Result<(u64, u64), Failure> {
 }
 
 async fn statistics(State(store): State<Arc<Store>>) -> Answer {
-    let metadata = store.read(|database| Ok(database.metadata().clone()));
+    let metadata = store.read(|data| Ok(data.database.metadata().clone()));
     Ok(Json(answer::statistics(&metadata.await?)))
 }
 

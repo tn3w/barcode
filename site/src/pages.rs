@@ -61,7 +61,9 @@ pub async fn home(
         };
     }
 
-    let metadata = store.read(|database| Ok(database.metadata().clone())).await;
+    let metadata = store
+        .read(|data| Ok(data.database.metadata().clone()))
+        .await;
     let html = metadata.and_then(|metadata| Ok(Home::from(metadata).render()?));
     page(html.map_err(Failure::from))
 }
@@ -75,8 +77,8 @@ pub async fn product(
 
 async fn render_product(store: &Store, text: &str) -> Result<String, Failure> {
     let gtin = barcode::parse(text)?;
-    let product = store.read(move |database| database.lookup(gtin)).await?;
-    let answer = answer::product(&product.ok_or_else(|| barcode::unknown(gtin))?);
+    let answer = store.read(move |data| crate::find(data, gtin)).await?;
+    let answer = answer.ok_or_else(|| barcode::unknown(gtin))?;
 
     let title = answer.get("name").and_then(Value::as_str);
     let page = Product {

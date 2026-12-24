@@ -1,9 +1,8 @@
+use companies::{Companies, MatchedBy};
 use database::{Metadata, Product};
 use details::Details;
-use products::{Field, Gtin, LABELS, Source};
+use products::{Field, Gtin, LABELS, Source, issuing_country};
 use serde_json::{Map, Value, json};
-
-use crate::countries::issuing_country;
 
 const GRAMS: [(&str, f64); 5] = [
     ("mg", 0.001),
@@ -32,7 +31,7 @@ const CALCULATED: [(&str, &str, f64); 2] = [
     ),
 ];
 
-pub fn product(product: &Product) -> Map<String, Value> {
+pub fn product(product: &Product, companies: &Companies) -> Map<String, Value> {
     let mut answer = Map::new();
     answer.insert("gtin".into(), product.gtin.to_string().into());
 
@@ -48,12 +47,19 @@ pub fn product(product: &Product) -> Map<String, Value> {
         }
     }
 
-    let derived = derive(product);
-    if derived != Details::default() {
-        answer.insert("derived".into(), json!(derived));
+    let mut derived = json!(derive(product));
+    match companies.find(product) {
+        Some((MatchedBy::Prefix, company)) => derived["company"] = json!(company),
+        Some((_, company)) => {
+            answer.insert("company".into(), json!(company));
+        }
+        None => {}
+    }
+    if derived != json!({}) {
+        answer.insert("derived".into(), derived);
     }
     if let Some(country) = issuing_country(product.gtin) {
-        answer.insert("issuing_country".into(), country.into());
+        answer.insert("issuing_country".into(), country.name.into());
     }
     answer.insert("sources".into(), json!(product.sources));
     if let Some(website) = &product.website {
