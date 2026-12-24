@@ -36,7 +36,7 @@ fn expected_rows(manifest: &Value) -> Option<u64> {
         .as_u64()
 }
 
-fn unzip(
+pub fn unzip(
     mut archive: BufReader<impl Read>,
 ) -> Result<DeflateDecoder<BufReader<impl Read>>> {
     let mut header = [0; ZIP_HEADER];

@@ -25,3 +25,4 @@ sister projects, [Web Data Commons](https://webdatacommons.org),
 | Source | License |
 |---|---|
 | [Discogs](https://data.discogs.com) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| [Open Product Data](https://github.com/ferrisoxide/brocade_sources) of 2014 | [ODbL](https://opendatacommons.org/licenses/odbl/1-0/) |

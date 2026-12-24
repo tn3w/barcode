@@ -4,6 +4,7 @@ mod download;
 mod facts;
 mod nudger;
 mod open_facts;
+mod open_product_data;
 mod web_data_commons;
 
 use std::env;
@@ -16,6 +17,7 @@ use crate::facts::Facts;
 const USAGE: &str = "sources nudger <directory>
 sources open-facts <directory>
 sources discogs <directory>
+sources open-product-data <directory>
 sources web-data-commons <part>/<parts> <directory>";
 
 fn main() -> Result<()> {
@@ -35,6 +37,7 @@ fn main() -> Result<()> {
                 "nudger" => nudger::collect,
                 "open-facts" => open_facts::collect,
                 "discogs" => discogs::collect,
+                "open-product-data" => open_product_data::collect,
                 _ => bail!("{USAGE}"),
             };
             let mut facts = Facts::create(Path::new(directory), kind)?;
