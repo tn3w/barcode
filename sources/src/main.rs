@@ -19,6 +19,7 @@ const USAGE: &str = "sources nudger <directory>
 sources open-facts <directory>
 sources food-data-central <directory>
 sources clothing-labels <directory>
+sources supplement-labels <directory>
 sources eu-ecolabel <directory>
 sources web-data-commons <part>/<parts> <directory>";
 
@@ -45,6 +46,7 @@ fn collect(kind: &str, directory: &Path) -> Result<()> {
         "open-facts" => open_facts::collect,
         "food-data-central" => food_data_central::collect,
         "clothing-labels" => product_registers::collect_clothing_labels,
+        "supplement-labels" => product_registers::collect_supplement_labels,
         "eu-ecolabel" => product_registers::collect_eu_ecolabel,
         _ => bail!("{USAGE}"),
     };

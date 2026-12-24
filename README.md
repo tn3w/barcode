@@ -28,6 +28,7 @@ It also contains these official registers:
 |---|---|---|
 | `food-data-central` | [USDA FoodData Central](https://fdc.nal.usda.gov), branded foods | [CC0 1.0](https://fdc.nal.usda.gov/api-guide/) |
 | `clothing-labels` | [Affichage environnemental des vêtements](https://www.data.gouv.fr/datasets/6926d87a651def3a68c211ec) | [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence) |
+| `supplement-labels` | [NIH Dietary Supplement Label Database](https://dsld.od.nih.gov) | [CC0 1.0](https://api.ods.od.nih.gov/dsld/v9/) |
 | `eu-ecolabel` | [EU Ecolabel products](https://data.europa.eu/data/datasets/eu-ecolabel-products) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 
 All registers were changed: only barcodes and a few fields are taken, and texts are cleaned.

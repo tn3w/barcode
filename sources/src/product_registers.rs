@@ -1,5 +1,6 @@
-use anyhow::Result;
+use anyhow::{Result, ensure};
 use products::{Field, Source};
+use zip::read::read_zipfile_from_stream;
 
 use crate::download::{Download, agent, find_link};
 use crate::facts::Facts;
@@ -17,6 +18,19 @@ const CLOTHING_LABELS: Table = Table {
         (Field::Brand, "Marque"),
         (Field::Category, "Catégorie"),
         (Field::Model, "Référence interne"),
+    ],
+};
+
+const SUPPLEMENTS: &str =
+    "https://api.ods.od.nih.gov/dsld/s3/data/DSLD-full-database-CSV.zip";
+const SUPPLEMENT_LABELS: Table = Table {
+    source: Source::SupplementLabels,
+    codes: &["Bar Code"],
+    month: Some("Date Entered into DSLD"),
+    fields: &[
+        (Field::Name, "Product Name"),
+        (Field::Brand, "Brand Name"),
+        (Field::Quantity, "Net Contents"),
     ],
 };
 
@@ -38,6 +52,20 @@ pub fn collect_clothing_labels(facts: &mut Facts) -> Result<()> {
     let link = find_link(&agent, CLOTHING_PAGE, CLOTHING_FILES, ".csv")?;
     let reader = separated_by(b',', Download::open(&agent, &link)?);
     println!("rows: {}", CLOTHING_LABELS.read(reader, facts)?);
+    Ok(())
+}
+
+pub fn collect_supplement_labels(facts: &mut Facts) -> Result<()> {
+    let mut archive = Download::open(&agent(), SUPPLEMENTS)?;
+    let mut rows = 0;
+
+    while let Some(file) = read_zipfile_from_stream(&mut archive)? {
+        if file.name()?.contains("ProductOverview") {
+            rows += SUPPLEMENT_LABELS.read(separated_by(b',', file), facts)?;
+        }
+    }
+    ensure!(rows > 0, "no product overview");
+    println!("rows: {rows}");
     Ok(())
 }
 
@@ -65,5 +93,15 @@ CYRILLUS,Pantalon / Short,3608524539609,70209-0932,2025-09-30";
         assert_eq!(trousers.month, "2025-09");
         assert_eq!(trousers.fields[&Field::Brand], "CYRILLUS");
         assert_eq!(trousers.fields[&Field::Category], "Pantalon / Short");
+    }
+
+    #[test]
+    fn reads_barcodes_with_spaces() {
+        let table = "\
+Product Name,Brand Name,Bar Code,Net Contents,Date Entered into DSLD
+B-2 100 mg,Vitamin World,0 74312 70640 0,100 Tablet(s),2011-11-25";
+        let reader = separated_by(b',', table.as_bytes());
+        let facts = collected(|facts| SUPPLEMENT_LABELS.read(reader, facts)).unwrap();
+        assert_eq!(facts["0074312706400"].fields[&Field::Name], "B-2 100 mg");
     }
 }
