@@ -1,5 +1,7 @@
 name: crawl
 on:
+  schedule:
+    - cron: "17 3 * * *"
   workflow_dispatch:
     inputs: &inputs
       crawl:
@@ -7,71 +9,201 @@ on:
         type: string
         default: CC-MAIN-2026-51
       file_minutes:
-        description: Time to read whole files, which finds hosts with barcodes
+        description: Time to read whole files, which finds hosts with barcodes, 0 to skip
         type: number
-        default: 60
+        default: 15
       host_minutes:
-        description: Time to read single pages of the hosts found
+        description: Time to read single pages of the hosts found, 0 to skip
         type: number
         default: 300
+      shop_minutes:
+        description: Time to read the shops of crawler/shops.txt, 0 to skip
+        type: number
+        default: 0
   workflow_call:
     inputs: *inputs
 
 permissions:
   contents: read
 
+concurrency: crawl
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  CRAWL: ${{ inputs.crawl || vars.SCHEDULED_CRAWL }}
+
 jobs:
-  files:
+  state:
+    if: ${{ github.event_name != 'schedule' || vars.SCHEDULED_CRAWL }}
     runs-on: ubuntu-latest
-    timeout-minutes: 350
-    strategy:
-      fail-fast: false
-      max-parallel: 12
-      matrix:
-        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
-      - uses: actions/checkout@v7
-      - run: cargo build --release --locked --package crawler
-      - run: >-
-          target/release/crawler common-crawl "$CRAWL" ${{ matrix.part }}/12 facts
-          --minutes "$MINUTES"
-        env:
-          CRAWL: ${{ inputs.crawl }}
-          MINUTES: ${{ inputs.file_minutes }}
+      - run: |
+          mkdir state
+          touch state/finished state/hosts state/visits
+          if gh release view crawl-state > /dev/null; then
+            gh release download crawl-state --dir state --clobber
+          fi
       - uses: actions/upload-artifact@v7
         with:
-          name: facts-files-${{ matrix.part }}
-          path: facts
+          name: state
+          path: state
           retention-days: 7
-          compression-level: 0
 
-  hosts:
-    needs: files
-    if: ${{ !cancelled() }}
+  files:
+    needs: state
+    if: ${{ github.event_name == 'schedule' || inputs.file_minutes > 0 }}
     runs-on: ubuntu-latest
     timeout-minutes: 350
     strategy:
       fail-fast: false
-      max-parallel: 12
       matrix:
-        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+        part: &parts [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    env:
+      PART: ${{ matrix.part }}
     steps:
       - uses: actions/checkout@v7
       - run: cargo build --release --locked --package crawler
       - uses: actions/download-artifact@v8
         with:
-          pattern: facts-files-*
-          path: known
+          name: state
+          path: state
+      - run: |
+          mkdir progress
+          mv state/finished progress
+          target/release/crawler common-crawl "$CRAWL" "$PART/12" facts progress \
+            --minutes "${{ inputs.file_minutes || 15 }}"
+          rm progress/finished
+      - run: |
+          mkdir hosts
+          zstdcat facts/*/*.zst | jq --raw-output .website | sort | uniq --count \
+            > "hosts/$PART"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: facts-files-${{ matrix.part }}
+          path: facts
+          retention-days: 90
+          compression-level: 0
+      - uses: actions/upload-artifact@v7
+        with:
+          name: found-files-${{ matrix.part }}
+          path: |
+            progress
+            hosts
+          retention-days: 7
+
+  ranking:
+    needs: [state, files]
+    if: ${{ !cancelled() && needs.state.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: state
+          path: state
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: found-files-*
+          path: found
           merge-multiple: true
-      - run: >-
-          target/release/crawler common-crawl "$CRAWL" ${{ matrix.part }}/12 facts
-          --hosts-of known --minutes "$MINUTES"
-        env:
-          CRAWL: ${{ inputs.crawl }}
-          MINUTES: ${{ inputs.host_minutes }}
+      - run: |
+          mkdir --parents found/hosts
+          cat state/hosts found/hosts/* 2> /dev/null |
+            awk '{ facts[$2] += $1 } END { for (host in facts) print facts[host], host }' |
+            sort --numeric-sort --reverse > hosts
+          test -s hosts
+      - uses: actions/upload-artifact@v7
+        with:
+          name: hosts
+          path: hosts
+          retention-days: 7
+
+  hosts:
+    needs: ranking
+    if: ${{ !cancelled() && needs.ranking.result == 'success' && (github.event_name == 'schedule' || inputs.host_minutes > 0) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        part: *parts
+    env:
+      PART: ${{ matrix.part }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo build --release --locked --package crawler
+      - uses: actions/download-artifact@v8
+        with:
+          name: state
+          path: state
+      - uses: actions/download-artifact@v8
+        with:
+          name: hosts
+      - run: |
+          mkdir progress
+          mv state/finished progress
+          target/release/crawler common-crawl "$CRAWL" "$PART/12" facts progress \
+            --hosts hosts --minutes "${{ inputs.host_minutes || 300 }}"
+          rm progress/finished
       - uses: actions/upload-artifact@v7
         with:
           name: facts-hosts-${{ matrix.part }}
           path: facts
-          retention-days: 7
+          retention-days: 90
           compression-level: 0
+      - uses: actions/upload-artifact@v7
+        with:
+          name: found-hosts-${{ matrix.part }}
+          path: progress
+          retention-days: 7
+
+  shops:
+    needs: state
+    if: ${{ inputs.shop_minutes > 0 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo build --release --locked --package crawler
+      - uses: actions/download-artifact@v8
+        with:
+          name: state
+          path: state
+      - run: >-
+          target/release/crawler shops state/visits facts
+          --minutes "${{ inputs.shop_minutes }}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: facts-shops
+          path: facts
+          retention-days: 90
+          compression-level: 0
+      - uses: actions/upload-artifact@v7
+        with:
+          name: visits
+          path: state/visits
+          retention-days: 7
+
+  save:
+    needs: [state, files, ranking, hosts, shops]
+    if: ${{ !cancelled() && needs.state.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+          pattern: "{state,hosts,visits,found-*}"
+      - run: |
+          cd artifacts
+          cat state/finished found-files-*/progress/* found-hosts-*/* 2> /dev/null |
+            sort --unique > finished
+          mv finished state
+          for name in hosts visits; do
+            if [ -s "$name/$name" ]; then mv "$name/$name" state; fi
+          done
+          gh release view crawl-state > /dev/null || gh release create crawl-state \
+            --prerelease --title "State of the crawler" \
+            --notes "What is already read, used by the workflow \`crawl\`."
+          find state -type f -size +0 -exec gh release upload crawl-state --clobber {} +

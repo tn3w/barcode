@@ -1,11 +1,11 @@
-use std::collections::HashMap;
 use std::collections::hash_map::DefaultHasher;
+use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::path::Path;
 use std::sync::Mutex;
 
 use anyhow::{Result, ensure};
-use products::{Fact, Field, ShardWriter};
+use products::{Fact, Field, Gtin, ShardWriter};
 
 const MAX_NAMES_PER_WEBSITE: usize = 3;
 
@@ -15,6 +15,7 @@ pub struct Output {
 
 struct State {
     writer: ShardWriter,
+    gtins: HashSet<Gtin>,
     names: HashMap<u64, Vec<u64>>,
     written: usize,
 }
@@ -23,6 +24,7 @@ impl Output {
     pub fn create(directory: &Path, name: &str) -> Result<Self> {
         let state = Mutex::new(State {
             writer: ShardWriter::create(directory, name)?,
+            gtins: HashSet::new(),
             names: HashMap::new(),
             written: 0,
         });
@@ -31,21 +33,21 @@ impl Output {
 
     pub fn write(&self, facts: &[Fact]) -> Result<usize> {
         let mut state = self.state.lock().expect("no writer panicked");
-        let mut new_facts = 0;
+        let mut new_gtins = 0;
 
         for fact in facts {
             if state.is_new(fact) {
                 state.writer.write(fact)?;
-                new_facts += 1;
+                state.written += 1;
+                new_gtins += usize::from(state.gtins.insert(fact.gtin));
             }
         }
-        state.written += new_facts;
-        Ok(new_facts)
+        Ok(new_gtins)
     }
 
     pub fn finish(self) -> Result<()> {
         let state = self.state.into_inner().expect("no writer panicked");
-        println!("{} facts in total", state.written);
+        println!("{} GTINs, {} facts", state.gtins.len(), state.written);
         state.writer.finish()?;
         ensure!(state.written > 0, "found nothing");
         Ok(())

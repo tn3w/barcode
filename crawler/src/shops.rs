@@ -8,13 +8,13 @@ use std::time::Duration;
 use anyhow::{Context, Result, bail, ensure};
 use flate2::bufread::GzDecoder;
 use jiff::civil::Date;
-use memchr::memmem;
 use products::Source;
 use texting_robots::Robot;
 use ureq::http::Response;
 use ureq::{Agent, Body};
 use url::Url;
 
+use crate::embedded::has_gtin;
 use crate::extract::{Page, extract};
 use crate::output::{Output, hash};
 use crate::pace::Pace;
@@ -81,7 +81,7 @@ pub fn crawl(visits: Visits, output: &Output, stop: &Stop) {
                 let result = Shop::open(host, server, visits, output, stop)
                     .and_then(|shop| shop.crawl());
                 match result {
-                    Ok(facts) => println!("{host}: {facts} facts"),
+                    Ok(gtins) => println!("{host}: {gtins} new GTINs"),
                     Err(error) => eprintln!("{host}: {error:#}"),
                 }
             });
@@ -129,7 +129,7 @@ impl<'a> Shop<'a> {
         if sitemaps.is_empty() {
             sitemaps.push_back(format!("https://{}/sitemap.xml", self.host));
         }
-        let mut facts = 0;
+        let mut gtins = 0;
         let mut barren_sitemaps = 0;
 
         for _ in 0..MAX_SITEMAPS {
@@ -147,16 +147,16 @@ impl<'a> Shop<'a> {
                 sitemaps.extend(products_first(sitemap.entries));
                 continue;
             }
-            let (new_facts, is_barren) = self.read_pages(sitemap.entries)?;
-            facts += new_facts;
+            let (new_gtins, is_barren) = self.read_pages(sitemap.entries)?;
+            gtins += new_gtins;
             barren_sitemaps += usize::from(is_barren);
         }
-        Ok(facts)
+        Ok(gtins)
     }
 
     fn read_pages(&self, mut entries: Vec<Entry>) -> Result<(usize, bool)> {
         entries.sort_by_key(|entry| hash(&entry.url));
-        let mut facts = 0;
+        let mut gtins = 0;
         let mut misses = 0;
 
         for entry in entries {
@@ -166,12 +166,12 @@ impl<'a> Shop<'a> {
             if !self.visits().is_due(&entry.url, entry.modified) {
                 continue;
             }
-            let new_facts = self.read_page(&entry.url)?;
+            let new_gtins = self.read_page(&entry.url)?;
             self.visits().add(&entry.url)?;
-            facts += new_facts;
-            misses = if new_facts == 0 { misses + 1 } else { 0 };
+            gtins += new_gtins;
+            misses = if new_gtins == 0 { misses + 1 } else { 0 };
         }
-        Ok((facts, facts == 0 && misses == MAX_MISSES))
+        Ok((gtins, gtins == 0 && misses == MAX_MISSES))
     }
 
     fn read_page(&self, address: &str) -> Result<usize> {
@@ -181,7 +181,7 @@ impl<'a> Shop<'a> {
         let mut content = Vec::new();
         let body = response.into_body().into_reader();
         let is_complete = body.take(MAX_PAGE_SIZE).read_to_end(&mut content).is_ok();
-        if !is_complete || memmem::find(&content, b"schema.org").is_none() {
+        if !is_complete || !has_gtin(&content) {
             return Ok(0);
         }
 

@@ -1,4 +1,3 @@
-use std::cmp::Reverse;
 use std::collections::HashMap;
 use std::fs;
 use std::io::{BufRead, BufReader, Cursor, Read};
@@ -9,15 +8,16 @@ use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
 use flate2::bufread::MultiGzDecoder;
-use memchr::memmem;
-use products::{Source, read_shard};
+use products::Source;
 use serde_json::Value;
 use ureq::{Agent, BodyReader};
 use url::Url;
 
+use crate::embedded::has_gtin;
 use crate::extract::{Page, extract};
 use crate::output::{Output, hash};
 use crate::pace::Pace;
+use crate::progress::Progress;
 use crate::stop::Stop;
 use crate::{USER_AGENT, text};
 
@@ -40,6 +40,7 @@ pub struct CommonCrawl<'a> {
     agent: Agent,
     crawl: &'a str,
     output: &'a Output,
+    progress: &'a Progress,
     stop: &'a Stop,
     pace: Pace,
 }
@@ -52,7 +53,12 @@ struct Record {
 }
 
 impl<'a> CommonCrawl<'a> {
-    pub fn new(crawl: &'a str, output: &'a Output, stop: &'a Stop) -> Self {
+    pub fn new(
+        crawl: &'a str,
+        output: &'a Output,
+        progress: &'a Progress,
+        stop: &'a Stop,
+    ) -> Self {
         let agent = Agent::config_builder()
             .user_agent(USER_AGENT)
             .timeout_global(Some(FILE_TIMEOUT))
@@ -64,6 +70,7 @@ impl<'a> CommonCrawl<'a> {
             agent,
             crawl,
             output,
+            progress,
             stop,
             pace: Pace::new(REQUEST_INTERVAL),
         }
@@ -71,27 +78,29 @@ impl<'a> CommonCrawl<'a> {
 
     pub fn read_files(&self, part: usize, parts: usize) -> Result<()> {
         let list = self.open(&format!("crawl-data/{}/warc.paths.gz", self.crawl))?;
-        let paths = BufReader::new(MultiGzDecoder::new(list))
+        let mut paths = BufReader::new(MultiGzDecoder::new(list))
             .lines()
-            .skip(part - 1)
-            .step_by(parts)
             .collect::<Result<Vec<_>, _>>()?;
+        paths.sort_by_key(hash);
 
+        let paths = paths.into_iter().skip(part - 1).step_by(parts);
         self.work_through(paths, FILES_AT_ONCE, |path| self.read_file(path))
     }
 
-    pub fn read_hosts(&self, facts: &Path, part: usize, parts: usize) -> Result<()> {
+    pub fn read_hosts(&self, hosts: &Path, part: usize, parts: usize) -> Result<()> {
         let index = format!("cc-index/collections/{}/indexes", self.crawl);
         let mut clusters = String::new();
         self.open(&format!("{index}/cluster.idx"))?
             .read_to_string(&mut clusters)?;
         let clusters: Vec<&str> = clusters.lines().collect();
 
-        let hosts = known_hosts(facts)?
-            .into_iter()
+        let hosts = fs::read_to_string(hosts)?;
+        let hosts = hosts
+            .lines()
+            .filter_map(|line| line.split_whitespace().last())
+            .map(str::to_owned)
             .skip(part - 1)
-            .step_by(parts)
-            .collect();
+            .step_by(parts);
         self.work_through(hosts, HOSTS_AT_ONCE, |host| {
             self.read_host(host, &index, &clusters)
         })
@@ -99,12 +108,18 @@ impl<'a> CommonCrawl<'a> {
 
     fn work_through(
         &self,
-        tasks: Vec<String>,
+        tasks: impl Iterator<Item = String> + Send,
         workers: usize,
         work: impl Fn(&str) -> Result<usize> + Sync,
     ) -> Result<()> {
-        let queue = Mutex::new(tasks.into_iter());
+        let name = |task: &str| format!("{} {task}", self.crawl);
+        let queue =
+            Mutex::new(tasks.filter(|task| !self.progress.is_finished(&name(task))));
         let next_task = || queue.lock().expect("no worker panicked").next();
+        let finish = |task: &str| match self.stop.is_due() {
+            true => Ok(()),
+            false => self.progress.finish(&name(task)),
+        };
 
         thread::scope(|scope| {
             for _ in 0..workers {
@@ -112,8 +127,9 @@ impl<'a> CommonCrawl<'a> {
                     while !self.stop.is_due()
                         && let Some(task) = next_task()
                     {
-                        match work(&task) {
-                            Ok(facts) => println!("{task}: {facts} facts"),
+                        let result = work(&task);
+                        match result.and_then(|gtins| finish(&task).map(|()| gtins)) {
+                            Ok(gtins) => println!("{task}: {gtins} new GTINs"),
                             Err(error) => eprintln!("{task}: {error:#}"),
                         }
                     }
@@ -125,14 +141,14 @@ impl<'a> CommonCrawl<'a> {
 
     fn read_file(&self, path: &str) -> Result<usize> {
         let mut reader = BufReader::new(MultiGzDecoder::new(self.open(path)?));
-        let mut facts = 0;
+        let mut gtins = 0;
 
         while !self.stop.is_due()
             && let Some(record) = read_record(&mut reader)?
         {
-            facts += self.read_page(&record)?;
+            gtins += self.read_page(&record)?;
         }
-        Ok(facts)
+        Ok(gtins)
     }
 
     fn read_host(&self, host: &str, index: &str, clusters: &[&str]) -> Result<usize> {
@@ -140,17 +156,17 @@ impl<'a> CommonCrawl<'a> {
         let mut blocks = find_blocks(clusters, &prefix).to_vec();
         blocks.sort_by_key(hash);
 
-        let mut facts = 0;
+        let mut gtins = 0;
         let mut barren_blocks = 0;
         for block in blocks {
-            let new_facts = self.read_block(block, index, &prefix)?;
-            facts += new_facts;
-            barren_blocks += usize::from(new_facts == 0);
+            let new_gtins = self.read_block(block, index, &prefix)?;
+            gtins += new_gtins;
+            barren_blocks += usize::from(new_gtins == 0);
             if self.stop.is_due() || barren_blocks == MAX_BARREN_BLOCKS {
                 break;
             }
         }
-        Ok(facts)
+        Ok(gtins)
     }
 
     fn read_block(&self, block: &str, index: &str, prefix: &str) -> Result<usize> {
@@ -170,7 +186,7 @@ impl<'a> CommonCrawl<'a> {
         }
         records.sort_by_key(hash);
 
-        let mut facts = 0;
+        let mut gtins = 0;
         let mut misses = 0;
         for (path, offset, length) in records {
             if self.stop.is_due() || misses == MAX_MISSES {
@@ -178,16 +194,15 @@ impl<'a> CommonCrawl<'a> {
             }
             let mut reader = self.read_range(&path, offset, length)?;
             let record = read_record(&mut reader)?.context("empty record")?;
-            let new_facts = self.read_page(&record)?;
-            facts += new_facts;
-            misses = if new_facts == 0 { misses + 1 } else { 0 };
+            let new_gtins = self.read_page(&record)?;
+            gtins += new_gtins;
+            misses = if new_gtins == 0 { misses + 1 } else { 0 };
         }
-        Ok(facts)
+        Ok(gtins)
     }
 
     fn read_page(&self, record: &Record) -> Result<usize> {
-        let has_gtin = memmem::find(&record.content, b"gtin").is_some();
-        if record.kind != "response" || !has_gtin {
+        if record.kind != "response" || !has_gtin(&record.content) {
             return Ok(0);
         }
         let Ok(url) = Url::parse(&record.url) else {
@@ -243,21 +258,6 @@ impl<'a> CommonCrawl<'a> {
     }
 }
 
-fn known_hosts(facts: &Path) -> Result<Vec<String>> {
-    let mut hosts = HashMap::<String, usize>::new();
-
-    for shard in fs::read_dir(facts)? {
-        for file in fs::read_dir(shard?.path())? {
-            for fact in read_shard(&file?.path())? {
-                *hosts.entry(fact?.website.unwrap_or_default()).or_default() += 1;
-            }
-        }
-    }
-    let mut hosts: Vec<_> = hosts.into_iter().collect();
-    hosts.sort_by_key(|(host, facts)| (Reverse(*facts), host.clone()));
-    Ok(hosts.into_iter().map(|(host, _)| host).collect())
-}
-
 fn index_prefix(host: &str) -> String {
     let labels: Vec<&str> = host.rsplit('.').collect();
     format!("{})", labels.join(","))
@@ -286,13 +286,14 @@ fn page_location(line: &str) -> Option<(String, u64, u64)> {
 
 fn read_record(reader: &mut impl BufRead) -> Result<Option<Record>> {
     let mut headers = HashMap::new();
-    let mut line = String::new();
+    let mut bytes = Vec::new();
 
     loop {
-        line.clear();
-        if reader.read_line(&mut line)? == 0 {
+        bytes.clear();
+        if reader.read_until(b'\n', &mut bytes)? == 0 {
             return Ok(None);
         }
+        let line = String::from_utf8_lossy(&bytes);
         if line.trim().is_empty() && !headers.is_empty() {
             break;
         }
