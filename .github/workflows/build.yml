@@ -116,6 +116,7 @@ jobs:
           sha256sum products.db > release/SHA256SUMS
           split --bytes=1900M --numeric-suffixes --suffix-length=3 \
             products.db release/products.db.
+          ls -l products.db
           rm products.db
           (cd release && sha256sum [cmp]* >> SHA256SUMS)
 
@@ -123,7 +124,7 @@ jobs:
           if gh release view "$tag" > /dev/null 2>&1; then
             gh release delete "$tag" --cleanup-tag --yes
           fi
-          gh release create "$tag" release/* --title "$tag" --target "$GITHUB_SHA" \
+          gh release create "$tag" release/* --title "$tag" \
             --notes "Join the parts with \`cat products.db.* > products.db\`.
           Open Database License 1.0, sources: see README.md."
 
