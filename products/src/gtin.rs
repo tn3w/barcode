@@ -1,0 +1,109 @@
+use std::fmt;
+
+use serde::{Deserialize, Serialize};
+
+const LENGTHS: [usize; 4] = [8, 12, 13, 14];
+const LARGEST: u64 = 99_999_999_999_999;
+
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+)]
+#[serde(transparent)]
+pub struct Gtin(u64);
+
+impl Gtin {
+    pub fn parse(text: &str) -> Option<Self> {
+        let digits = text.trim();
+        let is_number = digits.bytes().all(|byte| byte.is_ascii_digit());
+
+        if !is_number || !LENGTHS.contains(&digits.len()) {
+            return None;
+        }
+        Self::from_number(digits.parse().ok()?)
+    }
+
+    pub fn from_number(number: u64) -> Option<Self> {
+        let is_valid =
+            (1..=LARGEST).contains(&number) && check_sum(number).is_multiple_of(10);
+        is_valid.then_some(Self(number))
+    }
+
+    pub fn number(self) -> u64 {
+        self.0
+    }
+
+    pub fn is_book(self) -> bool {
+        matches!(self.0 / 10_000_000_000, 978 | 979)
+    }
+
+    pub fn is_store_internal(self) -> bool {
+        let prefix = self.0 / 10_000_000_000;
+        matches!(prefix, 20..=29 | 40..=49 | 200..=299)
+    }
+}
+
+impl fmt::Display for Gtin {
+    fn fmt(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+        let width = match self.0 {
+            0..=99_999_999 => 8,
+            100_000_000..=9_999_999_999_999 => 13,
+            _ => 14,
+        };
+        write!(formatter, "{:0width$}", self.0)
+    }
+}
+
+fn check_sum(number: u64) -> u64 {
+    (0..14)
+        .map(|position| {
+            let digit = number / 10u64.pow(position) % 10;
+            if position % 2 == 0 { digit } else { digit * 3 }
+        })
+        .sum()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn accepts_every_length() {
+        for code in [
+            "96385074",
+            "036000291452",
+            "4006381333931",
+            "10614141000415",
+        ] {
+            assert!(Gtin::parse(code).is_some(), "{code}");
+        }
+    }
+
+    #[test]
+    fn rejects_wrong_codes() {
+        for code in ["4006381333932", "123", "00000000", "400638133393a", ""] {
+            assert!(Gtin::parse(code).is_none(), "{code}");
+        }
+    }
+
+    #[test]
+    fn same_product_has_one_number() {
+        assert_eq!(Gtin::parse("036000291452"), Gtin::parse("0036000291452"));
+        assert_eq!(Gtin::parse("36000291452").map(Gtin::number), None);
+    }
+
+    #[test]
+    fn displays_as_printed() {
+        assert_eq!(Gtin::parse("96385074").unwrap().to_string(), "96385074");
+        assert_eq!(
+            Gtin::parse("036000291452").unwrap().to_string(),
+            "0036000291452"
+        );
+    }
+
+    #[test]
+    fn recognizes_special_prefixes() {
+        assert!(Gtin::parse("9780306406157").unwrap().is_book());
+        assert!(Gtin::parse("2000000000008").unwrap().is_store_internal());
+        assert!(!Gtin::parse("4006381333931").unwrap().is_store_internal());
+    }
+}
