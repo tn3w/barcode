@@ -8,6 +8,7 @@ What is behind a barcode? An open database of products by GTIN (EAN, UPC), built
 | `sources` | Turns open datasets into facts |
 | `crawler` | Collects schema.org product data from Common Crawl and from shops |
 | `database` | Merges facts into one small file and reads it |
+| `details` | Reads a category and measures out of names, with a small classifier |
 | `site` | API and page |
 
 Every source writes facts to `<directory>/<shard>/<name>.ndjson.zst`. `database` merges the 64
@@ -25,7 +26,9 @@ gh release upload facts discogs.zip --clobber
 
 ## Licenses
 
-The code is Apache-2.0. The database is under the
+The code is Apache-2.0. `details/model/categories.tsv` is a part of the
+[Shopify Product Taxonomy](https://github.com/Shopify/product-taxonomy) under the
+[MIT license](details/model/LICENSE). The database is under the
 [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/) and contains data from
 [Nudger](https://nudger.fr/opendata), [Open Food Facts](https://world.openfoodfacts.org) and its
 sister projects, [Common Crawl](https://commoncrawl.org) and:

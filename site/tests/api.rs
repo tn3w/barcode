@@ -113,6 +113,16 @@ async fn answers_match_their_description() {
 }
 
 #[tokio::test]
+async fn derived_details_are_apart_and_described() {
+    let (_directory, store) = store("Lot de 2 bouilloires noires 1,7 L");
+    let (_, _, body) = get(&store, &format!("/api/gtin/{PEN}")).await;
+    let product = assert_described("Product", &body);
+    assert_eq!(product["derived"]["pieces"], 2);
+    assert_eq!(product["derived"]["colors"], json!(["black"]));
+    assert_eq!(product["category"], Value::Null);
+}
+
+#[tokio::test]
 async fn failures_are_explained_and_not_cached() {
     let (_directory, store) = store("Stift");
     for (path, expected_status, error) in [

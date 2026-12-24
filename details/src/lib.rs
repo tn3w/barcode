@@ -9,11 +9,16 @@ pub use classifier::{
 };
 pub use rules::{Details, Measure};
 
+const UNRELIABLE: [&str; 2] = ["bi", "rc"];
+
 static MODEL: LazyLock<Model> =
     LazyLock::new(|| Model::read(include_bytes!("../model/model.bin")));
 
 pub fn derive(name: &str, brand: Option<&str>) -> Details {
-    rules::read(name, brand, MODEL.classify(name, brand, THRESHOLD))
+    let category = MODEL
+        .classify(name, brand, THRESHOLD)
+        .filter(|category| !UNRELIABLE.iter().any(|id| category.is_in(id)));
+    rules::read(name, brand, category)
 }
 
 #[cfg(test)]

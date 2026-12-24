@@ -2036,6 +2036,7 @@ dependencies = [
  "askama",
  "axum",
  "database",
+ "details",
  "jsonschema",
  "products",
  "serde",

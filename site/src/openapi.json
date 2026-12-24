@@ -370,6 +370,9 @@
             "description": "Salt in grams per 100 g, or per 100 ml of a drink",
             "maximum": 100
           },
+          "derived": {
+            "$ref": "#/components/schemas/Derived"
+          },
           "issuing_country": {
             "type": "string",
             "description": "Country of the GS1 organisation that issued the prefix of the barcode. This is NOT the country of origin: companies make products anywhere.",
@@ -409,6 +412,138 @@
           "gtin",
           "sources",
           "confidence"
+        ]
+      },
+      "Derived": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Read out of the name and brand by a program. No source states it and about one in ten categories is wrong.",
+        "properties": {
+          "category": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Category of the Shopify Product Taxonomy",
+            "properties": {
+              "id": {
+                "type": "string",
+                "examples": [
+                  "el-4-8-4-2"
+                ]
+              },
+              "path": {
+                "type": "string",
+                "description": "Names of the category and those above it"
+              }
+            },
+            "required": [
+              "id",
+              "path"
+            ]
+          },
+          "pieces": {
+            "type": "integer",
+            "minimum": 2,
+            "description": "Pieces in the package"
+          },
+          "quantity": {
+            "description": "Content, in g or ml",
+            "$ref": "#/components/schemas/Measure"
+          },
+          "capacity": {
+            "description": "What fits in, in ml",
+            "$ref": "#/components/schemas/Measure"
+          },
+          "dimensions": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 3,
+            "description": "Sides in mm, in the order of the name",
+            "items": {
+              "$ref": "#/components/schemas/Measure"
+            }
+          },
+          "power": {
+            "description": "Power in W",
+            "$ref": "#/components/schemas/Measure"
+          },
+          "voltage": {
+            "description": "Voltage in V",
+            "$ref": "#/components/schemas/Measure"
+          },
+          "charge": {
+            "description": "Charge of the battery in mAh",
+            "$ref": "#/components/schemas/Measure"
+          },
+          "storage": {
+            "description": "Storage in GB",
+            "$ref": "#/components/schemas/Measure"
+          },
+          "screen": {
+            "description": "Diagonal of the screen in inches",
+            "$ref": "#/components/schemas/Measure"
+          },
+          "color_temperature": {
+            "description": "Colour of the light in K",
+            "$ref": "#/components/schemas/Measure"
+          },
+          "colors": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 2,
+            "description": "Colours in English",
+            "items": {
+              "type": "string",
+              "enum": [
+                "black",
+                "white",
+                "grey",
+                "silver",
+                "gold",
+                "red",
+                "blue",
+                "green",
+                "yellow",
+                "orange",
+                "pink",
+                "purple",
+                "brown",
+                "beige",
+                "turquoise"
+              ]
+            }
+          },
+          "size": {
+            "type": "string",
+            "description": "Size of clothes or shoes"
+          }
+        }
+      },
+      "Measure": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "number": {
+            "type": "number",
+            "minimum": 0
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "g",
+              "ml",
+              "mm",
+              "W",
+              "V",
+              "mAh",
+              "GB",
+              "K",
+              "in"
+            ]
+          }
+        },
+        "required": [
+          "number",
+          "unit"
         ]
       },
       "Source": {

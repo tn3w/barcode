@@ -96,6 +96,11 @@ fn plain_text(value: &Value) -> String {
             let texts: Vec<String> = values.iter().map(plain_text).collect();
             texts.join(", ")
         }
+        Value::Object(values) => {
+            let text = |(name, value)| format!("{name}: {}", plain_text(value));
+            let texts: Vec<String> = values.iter().map(text).collect();
+            texts.join(", ")
+        }
         other => other.to_string(),
     }
 }

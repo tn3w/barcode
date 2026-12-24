@@ -1,4 +1,5 @@
 use database::{Metadata, Product};
+use details::Details;
 use products::{Field, Gtin, Source};
 use serde_json::{Map, Value, json};
 
@@ -29,6 +30,10 @@ pub fn product(product: &Product) -> Map<String, Value> {
         }
     }
 
+    let derived = derive(product);
+    if derived != Details::default() {
+        answer.insert("derived".into(), json!(derived));
+    }
     if let Some(country) = issuing_country(product.gtin) {
         answer.insert("issuing_country".into(), country.into());
     }
@@ -41,6 +46,12 @@ pub fn product(product: &Product) -> Map<String, Value> {
         answer.insert("month".into(), month.as_str().into());
     }
     answer
+}
+
+fn derive(product: &Product) -> Details {
+    let text = |field| product.fields.get(&field).map(String::as_str);
+    let name = text(Field::Name).unwrap_or_default();
+    details::derive(name, text(Field::Brand))
 }
 
 fn field_answer(gtin: Gtin, field: Field, text: &str) -> Option<(&'static str, Value)> {
