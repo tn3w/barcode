@@ -6,6 +6,7 @@ use std::io::Write;
 use std::path::Path;
 
 use anyhow::{Context, Result};
+use itertools::Itertools;
 use products::{Fact, Field, Source, read_shard};
 
 use crate::{Confidence, Product};
@@ -70,6 +71,9 @@ pub fn merge_product(facts: &[Fact]) -> Product {
     let mut fields: BTreeMap<Field, String> = present
         .into_iter()
         .filter_map(|field| {
+            if field.is_list() {
+                return Some((field, joined_lists(field, facts)?));
+            }
             let best = best_candidate(field, facts.iter())?;
             Some((field, single_line(best.text)))
         })
@@ -94,6 +98,15 @@ pub fn merge_product(facts: &[Fact]) -> Product {
         sources: facts.iter().map(|fact| fact.source).collect(),
         fields,
     }
+}
+
+fn joined_lists(field: Field, facts: &[Fact]) -> Option<String> {
+    let candidates = candidates(field, facts.iter());
+    let items = candidates
+        .iter()
+        .flat_map(|candidate| candidate.text.split_whitespace());
+    let list = items.unique_by(|item| item.split('=').next()).join(" ");
+    (!list.is_empty()).then_some(list)
 }
 
 fn best_candidate<'a>(
@@ -174,7 +187,10 @@ fn quality(field: Field, source: Source) -> u8 {
         Source::Crawler => 2,
         Source::CommonCrawl => 3,
         Source::OpenFacts => 4,
-        Source::PriceLists | Source::ArgentinePrices | Source::SafetyGate => 5,
+        Source::PriceLists
+        | Source::ArgentinePrices
+        | Source::SafetyGate
+        | Source::ProductRecalls => 5,
         Source::Nudger => 6,
         Source::OpenProductData => 7,
     }
@@ -184,13 +200,15 @@ fn is_best_in_open_facts(field: Field) -> bool {
     matches!(
         field,
         Field::Category
+            | Field::CategoryId
+            | Field::GenericName
             | Field::Quantity
+            | Field::ServingSize
             | Field::Image
             | Field::Ingredients
-            | Field::Allergens
-            | Field::Labels
-            | Field::Packaging
             | Field::NutriScore
+            | Field::NutriScorePoints
+            | Field::GreenScore
             | Field::NovaGroup
             | Field::EnergyKcal
             | Field::Fat
@@ -200,7 +218,7 @@ fn is_best_in_open_facts(field: Field) -> bool {
             | Field::Fiber
             | Field::Proteins
             | Field::Salt
-    )
+    ) || field.is_list()
 }
 
 fn words(field: Field, text: &str) -> Vec<String> {

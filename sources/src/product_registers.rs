@@ -127,6 +127,19 @@ B-2 100 mg,Vitamin World,0 74312 70640 0,100 Tablet(s),2011-11-25";
     }
 
     #[test]
+    fn labels_products_of_label_registers() {
+        let table = "\
+upc,model_name,brand_name,product_type,model_number
+883049361154,Dishwasher,Whirlpool,Dishwashers,WDT750SAHZ";
+        let reader = separated_by(b',', table.as_bytes());
+        let facts = collected(|facts| ENERGY_STAR.read(reader, facts)).unwrap();
+        assert_eq!(
+            facts["0883049361154"].fields[&Field::Labels],
+            "en:energy-star"
+        );
+    }
+
+    #[test]
     fn fails_when_a_column_is_missing() {
         let reader = separated_by(b',', "upc,brand_name".as_bytes());
         assert!(collected(|facts| ENERGY_STAR.read(reader, facts)).is_err());

@@ -24,6 +24,13 @@ cargo run --release --package sources discogs facts-discogs
 gh release upload facts discogs.zip --clobber
 ```
 
+## Labels
+
+Labels, allergens, categories and packaging are identifiers of the
+[taxonomies of Open Food Facts](https://static.openfoodfacts.org/data/taxonomies/). The table
+`products/src/labels.tsv` gives well-known labels an English name, a region, a kind and synonyms.
+Nutrients that Open Food Facts estimates from the ingredients are left out.
+
 ## Licenses
 
 The code is Apache-2.0. `details/model/categories.tsv` is a part of the
@@ -54,6 +61,7 @@ It also contains these official registers:
 | `medicines` | France: [Base de données publique des médicaments](https://base-donnees-publique.medicaments.gouv.fr/telechargement) | [Licence Ouverte](https://www.etalab.gouv.fr/licence-ouverte-open-licence) |
 | `medicines` | United States: [openFDA NDC directory](https://open.fda.gov/apis/drug/ndc/) | [CC0 1.0](https://open.fda.gov/license/) |
 | `supplement-labels` | [NIH Dietary Supplement Label Database](https://dsld.od.nih.gov) | [CC0 1.0](https://api.ods.od.nih.gov/dsld/v9/) |
+| `product-recalls` | [RappelConso](https://www.data.gouv.fr/datasets/rappelconso-v2-rappels-de-produits) of France, only the names of the products | [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence) |
 | `energy-star` | [ENERGY STAR UPC codes](https://data.energystar.gov/d/8edu-y555) | [Public domain](https://edg.epa.gov/EPA_Data_License.html) |
 | `eu-ecolabel` | [EU Ecolabel products](https://data.europa.eu/data/datasets/eu-ecolabel-products) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `eu-medical-devices` | [EUDAMED UDI extract](https://developer.datalake.sante.service.ec.europa.eu), European Commission | "[Freely available for use](https://developer.datalake.sante.service.ec.europa.eu)" |

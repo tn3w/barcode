@@ -1,0 +1,433 @@
+id	name	region	kind	synonyms
+de:ama-biosiegel	AMA-Biosiegel	Austria	organic	ama-bio-siegel ama-bio
+de:ama-gütesiegel	AMA-Gütesiegel	Austria	quality	ama-gutesiegel ama-guetesiegel ama ama-siegel
+de:bio-7-initiative	Bio 7 Initiative	Germany	organic	
+de:bio-siegel	Bio-Siegel	Germany	organic	deutsches-bio-siegel biosiegel
+de:dlg-jährlich-prämiert	DLG Jährlich Prämiert	Germany	quality	dlg-jahrlich-pramiert
+de:eg-öko-verordnung	EU organic regulation, German wording	Germany	organic	
+de:für-mehr-tierschutz	Für mehr Tierschutz	Germany	animal_welfare	tierschutzlabel
+de:für-mehr-tierschutz-1-stern	Für mehr Tierschutz 1 star	Germany	animal_welfare	
+de:für-mehr-tierschutz-2-sterne	Für mehr Tierschutz 2 stars	Germany	animal_welfare	
+de:haltungsform	Haltungsform	Germany	animal_welfare	
+de:haltungsform-1-stall	Haltungsform 1	Germany	animal_welfare	haltungsform-1 haltungsform-1-stallhaltung
+de:haltungsform-2-stall-platz	Haltungsform 2	Germany	animal_welfare	haltungsform-2 haltungsform-2-stallhaltungplus haltungsform-2-stallhaltung-plus
+de:haltungsform-3-frischluftklima	Haltungsform 3	Germany	animal_welfare	haltungsform-3 haltungsform-3-außenklima haltungsform-3-aussenklima
+de:haltungsform-4-auslauf-weide	Haltungsform 4	Germany	animal_welfare	haltungsform-4 haltungsform-4-premium
+de:haltungsform-5-bio	Haltungsform 5	Germany	animal_welfare	haltungsform-5
+de:ohne-gentechnik	Ohne Gentechnik (without genetic engineering)	Germany	quality	
+de:ohne-gentechnik-hergestellt	Ohne Gentechnik hergestellt	Germany	quality	
+de:pro-planet	Pro Planet	Germany	environment	
+de:regionalfenster	Regionalfenster	Germany	origin	regional-fenster
+de:tierhaltungskennzeichnung	Tierhaltungskennzeichnung (state husbandry label)	Germany	animal_welfare	staatliche-tierhaltungskennzeichnung
+de:öko-test	ÖKO-TEST	Germany	quality	
+de:öko-test-sehr-gut	ÖKO-TEST sehr gut	Germany	quality	
+en:1-for-the-planet	1% for the planet		environment	
+en:100-muscle	100% muscle		quality	
+en:100-natural	100% natural		quality	
+en:100-vegetable	100% vegetable		diet	
+en:30-less-fat	30% less fat		health	
+en:animal-welfare	Animal welfare		animal_welfare	
+en:artisanal-production	Artisanal production		quality	
+en:assured-food-standards	Red Tractor (Assured Food Standards)	United Kingdom	quality	red-tractor
+en:at-bio-301	AT-BIO-301	Austria	organic	
+en:at-bio-402	AT-BIO-402	Austria	organic	
+en:at-bio-902	AT-BIO-902	Austria	organic	
+en:australian-made	Australian made	Australia	origin	
+en:austria-bio-garantie	Austria Bio Garantie	Austria	organic	
+en:be-bio-01	BE-BIO-01	Belgium	organic	
+en:be-bio-02	BE-BIO-02	Belgium	organic	
+en:beyond-celiac-gluten-free	Beyond Celiac Gluten-Free		diet	
+en:bio-austria	Bio Austria	Austria	organic	
+en:bio-suisse	Bio Suisse	Switzerland	organic	
+en:biodynamic-agriculture	Biodynamic agriculture		organic	
+en:biokreis	Biokreis	Germany	organic	
+en:bioland	Bioland	Germany	organic	
+en:blue-angel	Blue Angel	Germany	environment	
+en:british-lion-quality	British Lion Quality	United Kingdom	quality	
+en:bronze-medal-of-the-german-agricultural-society	Bronze medal of the German Agricultural Society	Germany	quality	
+en:calcium-source	Calcium source		health	
+en:canada-organic	Canada Organic	Canada	organic	
+en:canadian-front-of-package-nutrition-symbol	Canadian Front-of-package nutrition symbol	Canada	health	
+en:carbon-compensated-product	Carbon compensated product		environment	
+en:carbon-footprint	Carbon footprint		environment	
+en:carbon-trust	Carbon Trust		environment	
+en:catalan-council-of-organic-production	Catalan Council of Organic Production	Spain	organic	
+en:ccof-certified-organic	CCOF certified organic	United States	organic	
+en:certified-b-corporation	Certified B Corporation		environment	
+en:certified-by-certipaq	Certified by Certipaq		quality	
+en:certified-by-ecocert	Certified by Ecocert		organic	ecocert ecocert-greenlife
+en:certified-by-ecocert-canada	Certified by Ecocert Canada	Canada	organic	
+en:certified-gluten-free	Certified gluten-free		diet	
+en:certified-plant-based	Certified Plant Based		diet	
+en:ch-bio-006	CH-BIO-006	Switzerland	organic	
+en:chickens-raised-without-antibiotics	Chickens raised without antibiotics		animal_welfare	
+en:chilean-front-of-package-nutrition-warnings	Chilean front-of-package nutrition warnings	Chile	health	
+en:climate-neutral-certified	Climate Neutral Certified		environment	
+en:cn-bio-141	CN-BIO-141	China	organic	
+en:cn-bio-154	CN-BIO-154	China	organic	
+en:cocoa-life	Cocoa Life		environment	
+en:cold-pressed	Cold pressed		quality	
+en:contains-a-source-of-phenylalanine	Contains a source of phenylalanine		health	
+en:contains-gmos	Contains GMOs		quality	
+en:cooked-in-france	Cooked in France	France	origin	
+en:cor-kosher	COR Kosher		diet	
+en:cosmos-natural	COSMOS Natural		quality	ecocert-cosmos-natural
+en:cosmos-organic	COSMOS Organic		organic	ecocert-cosmos-organic certifié-cosmos-organic
+en:crc-pareve	cRc Pareve		diet	
+en:crossed-grain-trademark	Crossed Grain Trademark		diet	
+en:cruelty-free	Cruelty free		animal_welfare	crueltyfree peta-certified-cruelty-free
+en:de-oko-001	DE-ÖKO-001	Germany	organic	
+en:de-oko-003	DE-ÖKO-003	Germany	organic	
+en:de-oko-005	DE-ÖKO-005	Germany	organic	
+en:de-oko-006	DE-ÖKO-006	Germany	organic	
+en:de-oko-007	DE-ÖKO-007	Germany	organic	
+en:de-oko-012	DE-ÖKO-012	Germany	organic	
+en:de-oko-013	DE-ÖKO-013	Germany	organic	
+en:de-oko-024	DE-ÖKO-024	Germany	organic	
+en:de-oko-039	DE-ÖKO-039	Germany	organic	
+en:debio-organic	Debio organic	Norway	organic	
+en:demeter	Demeter		organic	
+en:dk-øko-100	DK-ØKO-100	Denmark	organic	
+en:dolphin-safe	Dolphin Safe		animal_welfare	
+en:dzg-gluten-free	DZG Gluten free		diet	
+en:eco-score	Eco-Score		environment	
+en:eco-score-a	Eco-Score A		environment	
+en:eco-score-b	Eco-Score B		environment	
+en:eco-score-c	Eco-Score C		environment	
+en:eco-score-d	Eco-Score D		environment	
+en:eco-score-e	Eco-Score E		environment	
+en:egg-laid-in-france	Egg laid in France	France	origin	
+en:energy-star	ENERGY STAR	United States	environment	
+en:es-eco-001-an	ES-ECO-001-AN	Spain	organic	
+en:es-eco-002-an	ES-ECO-002-AN	Spain	organic	
+en:es-eco-002-cm	ES-ECO-002-CM	Spain	organic	
+en:es-eco-003-an	ES-ECO-003-AN	Spain	organic	
+en:es-eco-006-ar	ES-ECO-006-AR	Spain	organic	
+en:es-eco-016-cl	ES-ECO-016-CL	Spain	organic	
+en:es-eco-019-ct	ES-ECO-019-CT	Spain	organic	
+en:es-eco-020-cv	ES-ECO-020-CV	Spain	organic	
+en:es-eco-022-ga	ES-ECO-022-GA	Spain	organic	
+en:es-eco-024-mu	ES-ECO-024-MU	Spain	organic	
+en:es-eco-025-na	ES-ECO-025-NA	Spain	organic	
+en:es-eco-026-vas	ES-ECO-026-VAS	Spain	organic	
+en:eu-agriculture	EU Agriculture	European Union	origin	
+en:eu-ecolabel	EU Ecolabel	European Union	environment	
+en:eu-non-eu-agriculture	EU/non-EU Agriculture	European Union	origin	
+en:eu-organic	EU Organic	European Union	organic	
+en:eurohalal	Eurohalal		diet	
+en:european-vegetarian-union	V-Label (European Vegetarian Union)		diet	v-label
+en:european-vegetarian-union-vegan	European Vegetarian Union Vegan		diet	
+en:european-vegetarian-union-vegetarian	European Vegetarian Union Vegetarian		diet	
+en:fair-for-life	Fair for Life		fair_trade	
+en:fair-trade	Fair trade		fair_trade	
+en:fair-trade-organic	Fair-Trade Organic		fair_trade	
+en:fairtrade-canada	Fairtrade Canada	Canada	fair_trade	
+en:fairtrade-cocoa	Fairtrade cocoa		fair_trade	
+en:fairtrade-international	Fairtrade International		fair_trade	
+en:fairtrade-usa	Fairtrade USA	United States	fair_trade	
+en:fed-without-gmos	Fed without GMOs		quality	
+en:fr-bio-01	FR-BIO-01	France	organic	
+en:fr-bio-09	FR-BIO-09	France	organic	
+en:fr-bio-10	FR-BIO-10	France	organic	
+en:fr-bio-12	FR-BIO-12	France	organic	
+en:fr-bio-15	FR-BIO-15	France	organic	
+en:free-range	Free range		animal_welfare	
+en:free-range-eggs	Free range eggs		animal_welfare	
+en:french-agriculture	French agriculture	France	origin	
+en:french-beef	French beef	France	origin	
+en:french-duck	French duck	France	origin	
+en:french-eggs	French eggs	France	origin	
+en:french-meat	French meat	France	origin	
+en:french-milk	French milk	France	origin	
+en:french-pork	French pork	France	origin	
+en:french-poultry	French poultry	France	origin	
+en:fsc	FSC (Forest Stewardship Council)		environment	
+en:fsc-mix	FSC Mix		environment	
+en:fsc-recycling	FSC Recycling		environment	
+en:gb-org-02	GB-ORG-02	United Kingdom	organic	
+en:gb-org-05	GB-ORG-05	United Kingdom	organic	
+en:german-agricultural-society	DLG (German Agricultural Society)	Germany	quality	
+en:gfco-gluten-free	GFCO Gluten Free		diet	
+en:gold-medal-of-the-german-agricultural-society	Gold medal of the German Agricultural Society	Germany	quality	
+en:gr-bio-01	GR-BIO-01	Greece	organic	
+en:grain-free	Grain Free		diet	
+en:green-dot	Green Dot		environment	
+en:green-dot-india	Green Dot India	India	environment	
+en:green-label-israel	Green Label - Israel	Israel	health	
+en:haccp	HACCP		quality	
+en:halal	Halal		diet	
+en:halal-food-authority	Halal Food Authority		diet	
+en:halal-monitoring-committee	Halal Monitoring Committee		diet	
+en:halal-quality-control	Halal Quality Control		diet	
+en:health-star-rating	Health Star Rating	Australia and New Zealand	health	
+en:health-star-rating-0-5	Health Star Rating 0.5	Australia and New Zealand	health	
+en:health-star-rating-1	Health Star Rating 1	Australia and New Zealand	health	
+en:health-star-rating-1-5	Health Star Rating 1.5	Australia and New Zealand	health	
+en:health-star-rating-2	Health Star Rating 2	Australia and New Zealand	health	
+en:health-star-rating-2-5	Health Star Rating 2.5	Australia and New Zealand	health	
+en:health-star-rating-3	Health Star Rating 3	Australia and New Zealand	health	
+en:health-star-rating-3-5	Health Star Rating 3.5	Australia and New Zealand	health	
+en:health-star-rating-4	Health Star Rating 4	Australia and New Zealand	health	
+en:health-star-rating-4-5	Health Star Rating 4.5	Australia and New Zealand	health	
+en:health-star-rating-5	Health Star Rating 5	Australia and New Zealand	health	
+en:high-fibres	High fibres		health	
+en:high-in-calcium	High in calcium		health	
+en:high-in-calories-chile-ministry-of-health	High in calories (Chile Ministry of Health)	Chile	health	
+en:high-in-omega-3	High in Omega 3		health	
+en:high-in-sat-fat-health-canada	High in Sat fat (Health Canada)	Canada	health	
+en:high-in-saturated-fats-chile-ministry-of-health	High in saturated fats (Chile Ministry of Health)	Chile	health	
+en:high-in-sodium-chile-ministry-of-health	High in sodium (Chile Ministry of Health)	Chile	health	
+en:high-in-sodium-health-canada	High in Sodium (Health Canada)	Canada	health	
+en:high-in-sugars-chile-ministry-of-health	High in sugars (Chile Ministry of Health)	Chile	health	
+en:high-in-sugars-health-canada	High in Sugars (Health Canada)	Canada	health	
+en:high-level-of-fat-israel	High level of fat - Israel	Israel	health	
+en:high-level-of-sodium-israel	High level of sodium - Israel	Israel	health	
+en:high-level-of-sugar-israel	High level of sugar - Israel	Israel	health	
+en:high-proteins	High proteins		health	
+en:hu-oko-01	HU-ÖKO-01	Hungary	organic	
+en:inspected-for-wholesomeness-by-the-u-s-department-of-agriculture	Inspected for wholesomeness by the U.S. Department of Agriculture	United States	quality	
+en:ip-suisse	IP-Suisse	Switzerland	environment	
+en:iron-source	Iron source		health	
+en:iso-14001	ISO 14001		environment	
+en:iso-22000	ISO 22000		quality	
+en:iso-9001	ISO 9001		quality	
+en:it-bio-004	IT-BIO-004	Italy	organic	
+en:it-bio-005	IT-BIO-005	Italy	organic	
+en:it-bio-006	IT-BIO-006	Italy	organic	
+en:it-bio-007	IT-BIO-007	Italy	organic	
+en:it-bio-008	IT-BIO-008	Italy	organic	
+en:it-bio-009	IT-BIO-009	Italy	organic	
+en:it-bio-014	IT-BIO-014	Italy	organic	
+en:kashrut-division-of-the-london-beth-din	Kashrut division of the London Beth Din		diet	
+en:keto	Keto		diet	
+en:keyhole	Keyhole	Nordic countries	health	
+en:kosher	Kosher		diet	
+en:kosher-check	Kosher Check		diet	
+en:kosher-parve	Kosher-parve		diet	
+en:kosher-supervision-of-america	Kosher Supervision of America		diet	
+en:leaping-bunny	Leaping Bunny		animal_welfare	leaping-bunny-approved a-leaping-bunny-approved-brand cruelty-free-international cruelty-free-international-leaping-bunny-programme
+en:lk-bio-149	LK-BIO-149	Sri Lanka	organic	
+en:low-fat	Low fat		health	
+en:low-or-no-fat	Low or no fat		health	
+en:low-or-no-salt	Low or no salt		health	
+en:low-or-no-sodium	Low or no Sodium		health	
+en:low-or-no-sugar	Low or no sugar		health	
+en:low-salt	Low salt		health	
+en:low-saturated-fat	Low saturated fat		health	
+en:low-sodium	Low Sodium		health	
+en:low-sugar	Low sugar		health	
+en:luomu-controlled-organic-production	Luomu - controlled organic production	Finland	organic	
+en:made-in-belgium	Made in Belgium	Belgium	origin	
+en:made-in-canada	Made in Canada	Canada	origin	
+en:made-in-china	Made in China	China	origin	
+en:made-in-france	Made in France	France	origin	
+en:made-in-germany	Made in Germany	Germany	origin	
+en:made-in-italy	Made in Italy	Italy	origin	
+en:made-in-mexico	Made in Mexico	Mexico	origin	
+en:made-in-poland	Made in Poland	Poland	origin	
+en:made-in-spain	Made in Spain	Spain	origin	
+en:made-in-swiss	Made in Switzerland	Switzerland	origin	
+en:made-in-the-eu	Made in the EU	European Union	origin	
+en:made-in-usa	Made in USA	United States	origin	
+en:made-with-free-range-eggs	Made with free range eggs		animal_welfare	
+en:magnesium-source	Magnesium source		health	
+en:max-havelaar	Max Havelaar		fair_trade	
+en:max-havelaar-belgium	Max Havelaar Belgium	Belgium	fair_trade	
+en:max-havelaar-france	Max Havelaar France	France	fair_trade	
+en:may-have-an-adverse-effect-on-activity-and-attention-in-children	May have an adverse effect on activity and attention in children		health	
+en:mk-kosher	MK Kosher		diet	
+en:natrue	NATRUE		organic	natrue-biokosmetik
+en:natural-colorings	Natural colorings		quality	
+en:natural-ingredients	Natural ingredients		quality	
+en:naturland	Naturland	Germany	organic	
+en:naturland-fair	Naturland Fair	Germany	organic	
+en:nestle-cocoa-plan	Nestlé Cocoa Plan		environment	
+en:nl-bio-01	NL-BIO-01	Netherlands	organic	
+en:no-added-msg	No added MSG		quality	
+en:no-added-salt	No added salt		health	
+en:no-added-sugar	No added sugar		health	
+en:no-additives	No additives		quality	
+en:no-alcohol	No alcohol		diet	
+en:no-antibiotics	No antibiotics		quality	
+en:no-artificial-additives	No artificial additives		quality	
+en:no-artificial-colors	No artificial colors		quality	
+en:no-artificial-colours-and-preservatives	No artificial colours and preservatives		quality	
+en:no-artificial-colours-or-flavours	No artificial colours or flavours		quality	
+en:no-artificial-flavors	No artificial flavors		quality	
+en:no-artificial-preservatives	No artificial preservatives		quality	
+en:no-artificial-sweeteners	No artificial sweeteners		health	
+en:no-aspartame	No aspartame		health	
+en:no-bisphenol-a	No Bisphenol-A		environment	
+en:no-caffeine	No caffeine		diet	
+en:no-cholesterol	No cholesterol		health	
+en:no-colorings	No colorings		quality	
+en:no-dyes-or-preservatives	No dyes or preservatives		quality	
+en:no-eggs	No eggs		diet	
+en:no-fat	No fat		health	
+en:no-flavors	No flavors		quality	
+en:no-flavour-enhancer	No flavour enhancer		quality	
+en:no-gelatin	No gelatin		diet	
+en:no-gluten	Gluten-free		diet	
+en:no-gmos	No genetically modified organisms		quality	
+en:no-hydrogenated-fats	No hydrogenated fats		health	
+en:no-lactose	Lactose-free		diet	
+en:no-milk	Milk-free		diet	
+en:no-msg	No MSG		quality	
+en:no-nuts	No nuts		diet	
+en:no-palm-oil	No palm oil		environment	
+en:no-peanuts	No peanuts		diet	
+en:no-preservatives	No preservatives		quality	
+en:no-salt	No salt		health	
+en:no-sodium	No sodium		health	
+en:no-soy	Soy-free		diet	
+en:no-sugar	No sugar		health	
+en:no-trans-fat	No Trans fat		health	
+en:no-wheat	No wheat		diet	
+en:non-eu-agriculture	Non-EU Agriculture	European Union	origin	
+en:non-gmo-project	Non GMO project	United States	quality	
+en:non-organic	Non-organic		organic	
+en:non-vegan	Non-vegan		diet	
+en:non-vegetarian	Non-vegetarian		diet	
+en:nordic-swan-ecolabel	Nordic Swan Ecolabel	Nordic countries	environment	nordic-swan svanen
+en:not-advised-for-children-and-pregnant-women	Not advised for children and pregnant women		health	
+en:not-advised-for-pregnant-women	Not advised for pregnant women		health	
+en:not-advised-for-specific-people	Not advised for specific people		health	
+en:not-recommended-for-children-under-3-years	Not recommended for children under 3 years		health	
+en:nutriscore	Nutri-Score		health	
+en:nutriscore-grade-a	Nutri-Score A		health	
+en:nutriscore-grade-b	Nutri-Score B		health	
+en:nutriscore-grade-c	Nutri-Score C		health	
+en:nutriscore-grade-d	Nutri-Score D		health	
+en:nutriscore-grade-e	Nutri-Score E		health	
+en:omega-3	Omega-3		health	
+en:organic	Organic		organic	
+en:organized-kashrut-kosher	Organized Kashrut Kosher		diet	
+en:orthodox-union-kosher	Orthodox Union Kosher		diet	
+en:ovo-lacto-vegetarian	Ovo-lacto-vegetarian		diet	
+en:paleo	Paleo		diet	
+en:pdo	Protected Designation of Origin (PDO)	European Union	origin	
+en:pefc	PEFC		environment	
+en:pgi	Protected Geographical Indication (PGI)	European Union	origin	
+en:pl-eko-03	PL-EKO-03	Poland	organic	
+en:pl-eko-07	PL-EKO-07	Poland	organic	
+en:pl-eko-09	PL-EKO-09	Poland	organic	
+en:plant-based	Plant-based		diet	
+en:porks-raised-without-antibiotics	Porks raised without antibiotics		animal_welfare	
+en:potatoes-from-france	Potatoes from France	France	origin	
+en:produced-in-brittany	Produced in Brittany	France	origin	
+en:pure-beef	Pure beef		quality	
+en:pure-butter	Pure butter		quality	
+en:pure-cocoa-butter	Pure cocoa butter		quality	
+en:pure-juice	Pure juice		quality	
+en:pure-pork	Pure pork		quality	
+en:qs-certification-mark	QS certification mark	Germany	quality	
+en:rainforest-alliance	Rainforest Alliance		environment	
+en:rainforest-alliance-cocoa	Rainforest Alliance Cocoa		environment	
+en:rainforest-alliance-coffee	Rainforest Alliance Coffee		environment	
+en:rainforest-alliance-tea	Rainforest Alliance Tea		environment	
+en:raised-in-norway	Raised in Norway	Norway	origin	
+en:real-california-milk	Real California Milk	United States	origin	
+en:reduced-fat	Reduced fat		health	
+en:reduced-salt	Reduced salt		health	
+en:reduced-sugar	Reduced sugar		health	
+en:responsible-aquaculture	Responsible aquaculture		environment	
+en:responsible-aquaculture-asc	ASC (Aquaculture Stewardship Council)		environment	
+en:rich-in-vitamin-c	Rich in vitamin C		health	
+en:roundtable-on-sustainable-palm-oil	RSPO (Roundtable on Sustainable Palm Oil)		environment	
+en:rspca-assured	RSPCA Assured	United Kingdom	animal_welfare	
+en:rspo-book-and-claim	RSPO Book and Claim		environment	
+en:rspo-identity-preserved	RSPO Identity Preserved		environment	
+en:rspo-mass-balance	RSPO Mass Balance		environment	
+en:rspo-segregated	RSPO Segregated		environment	
+en:se-eko-01	SE-EKO-01	Sweden	organic	
+en:silver-medal-of-the-german-agricultural-society	Silver medal of the German Agricultural Society	Germany	quality	
+en:smoked-with-beech-wood	Smoked with beech wood		quality	
+en:soil-association-organic	Soil Association Organic	United Kingdom	organic	
+en:source-of-fibre	Source of fibre		health	
+en:source-of-proteins	Source of proteins		health	
+en:star-k-kosher	Star-K Kosher		diet	
+en:suisse-garantie	Suisse Garantie	Switzerland	origin	
+en:superior-quality	Superior quality		quality	
+en:sustainable	Sustainable		environment	
+en:sustainable-farming	Sustainable farming		environment	
+en:sustainable-fishery	Sustainable fishery		environment	
+en:sustainable-palm-oil	Sustainable Palm Oil		environment	
+en:sustainable-seafood-msc	MSC (Marine Stewardship Council)		environment	
+en:swiss-aoc	Swiss AOC	Switzerland	origin	
+en:terrasuisse	TerraSuisse	Switzerland	environment	
+en:tesco-nurture	Tesco Nurture		environment	
+en:thai-quality-label	Thai quality label	Thailand	quality	
+en:the-fairtrade-foundation	The Fairtrade Foundation	United Kingdom	fair_trade	
+en:the-vegan-society	The Vegan Society		diet	vegan-society
+en:transformed-in-france	Transformed in France	France	origin	
+en:true-source-certified	True Source Certified		environment	
+en:tsg	Traditional Speciality Guaranteed (TSG)	European Union	origin	
+en:usda-organic	USDA Organic	United States	organic	
+en:utz-certified	UTZ Certified		environment	
+en:utz-certified-cocoa	UTZ Certified Cocoa		environment	
+en:utz-certified-coffee	UTZ Certified Coffee		environment	
+en:utz-certified-hazelnut	UTZ Certified Hazelnut		environment	
+en:v-label-international	V-Label International		diet	
+en:v-label-international-vegan	V-Label International Vegan		diet	
+en:v-label-international-vegetarian	V-Label International Vegetarian		diet	
+en:vegan	Vegan		diet	
+en:vegan-action	Vegan Action		diet	vegan-org certified-vegan certified-vegan-vegan-org
+en:veganok	Veganok		diet	
+en:vegecert-certified-vegan	VegeCert - Certified Vegan		diet	
+en:vegetarian	Vegetarian		diet	
+en:vegetarian-society	Vegetarian Society		diet	
+en:vegetarian-society-approved	Vegetarian Society Approved		diet	
+en:vegetarian-society-approved-vegan	Vegetarian Society Approved Vegan		diet	
+en:vitamin-a-source	Vitamin A source		health	
+en:vitamin-b12-source	Vitamin B12 source		health	
+en:vitamin-c-source	Vitamin C source		health	
+en:vitamin-d-source	Vitamin D source		health	
+en:vitamin-e-source	Vitamin E source		health	
+en:welfair-certificate	Welfair certificate	Spain	animal_welfare	
+en:whole-grain	Whole grain		quality	
+en:without-addition-of-dairy-products	Without addition of dairy products		diet	
+en:without-sodium-nitrite	Without sodium nitrite		health	
+en:without-sulfites	Without sulfites		quality	
+en:without-sweeteners	Without sweeteners		health	
+en:world-fair-trade-organization	World Fair Trade Organization		fair_trade	
+es:exceso-azucares	Warning: excess sugars	Mexico	health	
+es:exceso-calorias	Warning: excess calories	Mexico	health	
+es:exceso-grasas-saturadas	Warning: excess saturated fat	Mexico	health	
+es:exceso-grasas-totales	Warning: excess total fat	Mexico	health	
+es:exceso-grasas-trans	Warning: excess trans fat	Mexico	health	
+es:exceso-sodio	Warning: excess sodium	Mexico	health	
+es:hecho-en-bolivia	Made in Bolivia	Bolivia	origin	
+es:sin-tacc	Sin TACC	Argentina	diet	
+es:sistema-de-etiquetado-frontal-de-alimentos-y-bebidas	Front-of-package warning labels	Mexico	health	
+fi:hyvää-suomesta	Hyvää Suomesta	Finland	origin	
+fr:ab-agriculture-biologique	AB (Agriculture Biologique)	France	organic	
+fr:aoc	Appellation d'origine contrôlée (AOC)	France	origin	
+fr:bio-equitable-en-france	Bio équitable en France	France	fair_trade	
+fr:biopartenaire	Biopartenaire	France	fair_trade	
+fr:ble-francais	French wheat	France	origin	
+fr:bleu-blanc-coeur	Bleu Blanc Cœur	France	environment	
+fr:concours-general-agricole	Concours général agricole	France	quality	
+fr:farine-de-ble-francais	French wheat flour	France	origin	
+fr:fruits-et-legumes-de-france	Fruits et Légumes de France	France	origin	
+fr:haute-valeur-environnementale	Haute Valeur Environnementale	France	environment	
+fr:label-rouge	Label Rouge	France	quality	
+fr:lait-de-paturage	Pasture milk (Lait de pâturage)	France	animal_welfare	
+fr:lapin-francais	French rabbit	France	origin	
+fr:nature-et-progres	Nature et Progrès	France	organic	
+fr:nouvelle-agriculture	Nouvelle Agriculture	France	environment	
+fr:origine-france	Origine France	France	origin	
+fr:produit-certifie	Certified product	France	quality	
+fr:saveurs-de-l-annee	Saveurs de l'Année	France	quality	
+fr:saveurs-en-or	Saveurs en'Or	France	origin	
+fr:savourez-l-alsace	Savourez l'Alsace	France	origin	
+fr:sud-de-france	Sud de France	France	origin	
+fr:triman	Triman	France	environment	
+fr:viande-de-veau-francais	French veal	France	origin	
+it:icea	ICEA		organic	
+nl:beter-leven	Beter Leven	Netherlands	animal_welfare	
+nl:beter-leven-1-ster	Beter Leven 1 star	Netherlands	animal_welfare	
+nl:beter-leven-2-ster	Beter Leven 2 stars	Netherlands	animal_welfare	
+nl:beter-leven-3-ster	Beter Leven 3 stars	Netherlands	animal_welfare	
+sv:krav	KRAV	Sweden	organic	
+xx:avainlippu	Key Flag Symbol	Finland	origin	
+xx:sydanmerkki	Heart Symbol	Finland	health	

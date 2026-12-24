@@ -1,7 +1,9 @@
 mod fact;
 mod gtin;
+mod labels;
 mod shards;
 
 pub use fact::{Fact, Field, Source};
 pub use gtin::Gtin;
+pub use labels::{LABELS, Label};
 pub use shards::{SHARDS, ShardWriter, read_shard};

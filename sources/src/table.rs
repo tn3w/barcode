@@ -48,7 +48,8 @@ impl Table {
             for code in &codes {
                 let values = fields
                     .iter()
-                    .map(|(field, position)| (*field, value(*position)));
+                    .map(|(field, position)| (*field, value(*position)))
+                    .chain(label(self.source).map(|label| (Field::Labels, label)));
                 let code = value(*code).replace(' ', "");
                 facts.save(clean::product(&code).and_then(|gtin| {
                     clean::fact(gtin, self.source, month.unwrap_or_default(), values)
@@ -57,6 +58,14 @@ impl Table {
             row = text.into_byte_record();
         }
         Ok(rows)
+    }
+}
+
+fn label(source: Source) -> Option<&'static str> {
+    match source {
+        Source::EnergyStar => Some("en:energy-star"),
+        Source::EuEcolabel => Some("en:eu-ecolabel"),
+        _ => None,
     }
 }
 

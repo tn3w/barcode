@@ -213,6 +213,13 @@
             "type": "string",
             "description": "Name of the product, in the language of its source"
           },
+          "generic_name": {
+            "type": "string",
+            "description": "What the product is, in the language of its source",
+            "examples": [
+              "Hazelnut spread with cocoa"
+            ]
+          },
           "language": {
             "type": "string",
             "description": "ISO 639-1 code of the language of the name",
@@ -234,11 +241,26 @@
             "type": "string",
             "description": "Category, in the words of the source"
           },
+          "category_id": {
+            "type": "string",
+            "description": "Category as an identifier of the categories of Open Food Facts",
+            "pattern": "^[a-z]{2}:\\S+$",
+            "examples": [
+              "en:hazelnut-spreads"
+            ]
+          },
           "quantity": {
             "type": "string",
             "description": "Content of the package as printed",
             "examples": [
               "6 x 33 cl"
+            ]
+          },
+          "serving_size": {
+            "type": "string",
+            "description": "One serving as stated on the package",
+            "examples": [
+              "2 Tbsp (30 g)"
             ]
           },
           "weight_grams": {
@@ -277,9 +299,44 @@
             "type": "string",
             "description": "Whom the product is made for"
           },
+          "months_after_opening": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "How many months a cosmetic keeps after opening"
+          },
           "origin": {
             "type": "string",
             "description": "Where the product was made or comes from, as stated by the source"
+          },
+          "countries": {
+            "type": "array",
+            "description": "Countries where the product was seen on sale, as ISO 3166-1 alpha-2 codes",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Z]{2}$"
+            },
+            "examples": [
+              [
+                "FR",
+                "BE"
+              ]
+            ]
+          },
+          "producer_codes": {
+            "type": "array",
+            "description": "Codes of the producer or packer on the package: identification marks of the European Union for food of animal origin and French EMB codes",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string"
+            },
+            "examples": [
+              [
+                "FR-56-094-004-EC"
+              ]
+            ]
           },
           "image_url": {
             "type": "string",
@@ -291,16 +348,125 @@
             "description": "Ingredients, comma separated"
           },
           "allergens": {
-            "type": "string",
-            "description": "Allergens, comma separated"
+            "type": "array",
+            "description": "Allergens as identifiers of Open Food Facts, for example en:gluten, en:milk, en:eggs, en:nuts, en:peanuts, en:soybeans, en:celery, en:mustard, en:sesame-seeds, en:fish, en:crustaceans, en:molluscs, en:lupin, en:sulphur-dioxide-and-sulphites. Data from others, often incomplete: only the package counts. A missing allergen does NOT mean that the product is free of it.",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z]{2}:\\S+$"
+            },
+            "examples": [
+              [
+                "en:milk",
+                "en:soybeans"
+              ]
+            ]
+          },
+          "traces": {
+            "type": "array",
+            "description": "Allergens the product may contain traces of, as identifiers like in allergens. Data from others, often incomplete: only the package counts.",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z]{2}:\\S+$"
+            },
+            "examples": [
+              [
+                "en:nuts"
+              ]
+            ]
+          },
+          "additives": {
+            "type": "array",
+            "description": "E numbers of additives, found by Open Food Facts in the ingredients",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^E[0-9]+[a-z]*$"
+            },
+            "examples": [
+              [
+                "E322i",
+                "E330"
+              ]
+            ]
+          },
+          "ingredient_analysis": {
+            "type": "object",
+            "additionalProperties": false,
+            "minProperties": 1,
+            "description": "What Open Food Facts concludes from the ingredients. Unknown answers are missing. Data from others, often incomplete: only the package counts.",
+            "properties": {
+              "palm_oil": {
+                "type": "string",
+                "enum": [
+                  "yes",
+                  "no",
+                  "maybe"
+                ],
+                "description": "Contains palm oil"
+              },
+              "vegan": {
+                "type": "string",
+                "enum": [
+                  "yes",
+                  "no",
+                  "maybe"
+                ],
+                "description": "Vegan"
+              },
+              "vegetarian": {
+                "type": "string",
+                "enum": [
+                  "yes",
+                  "no",
+                  "maybe"
+                ],
+                "description": "Vegetarian"
+              }
+            }
           },
           "labels": {
-            "type": "string",
-            "description": "Labels such as organic, comma separated"
+            "type": "array",
+            "description": "Labels and claims on the package, such as organic, Fairtrade or gluten-free",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/Label"
+            }
           },
-          "packaging": {
-            "type": "string",
-            "description": "Packaging, comma separated"
+          "packaging_shapes": {
+            "type": "array",
+            "description": "Parts of the package as identifiers of Open Food Facts",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z]{2}:\\S+$"
+            },
+            "examples": [
+              [
+                "en:bottle",
+                "en:lid"
+              ]
+            ]
+          },
+          "packaging_materials": {
+            "type": "array",
+            "description": "Materials of the package as identifiers of Open Food Facts",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z]{2}:\\S+$"
+            },
+            "examples": [
+              [
+                "en:glass"
+              ]
+            ]
           },
           "nutri_score": {
             "type": "string",
@@ -311,6 +477,25 @@
               "c",
               "d",
               "e"
+            ]
+          },
+          "nutri_score_points": {
+            "type": "integer",
+            "description": "Points behind the Nutri-Score, fewer are better, calculated by Open Food Facts",
+            "minimum": -17,
+            "maximum": 55
+          },
+          "green_score": {
+            "type": "string",
+            "description": "Green-Score (before: Eco-Score) for the impact on the environment, from a-plus (best) to f, calculated by Open Food Facts",
+            "enum": [
+              "a-plus",
+              "a",
+              "b",
+              "c",
+              "d",
+              "e",
+              "f"
             ]
           },
           "nova_group": {
@@ -326,49 +511,246 @@
           "energy_kilocalories_per_100_grams": {
             "type": "number",
             "minimum": 0,
-            "description": "Energy in kilocalories per 100 g, or per 100 ml of a drink"
+            "description": "Energy in kilocalories per 100 g, or per 100 ml of a drink. Data from others, often incomplete: only the package counts."
+          },
+          "energy_kilojoules_per_100_grams": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Energy in kilojoules per 100 g, or per 100 ml of a drink, calculated from the kilocalories. Data from others, often incomplete: only the package counts."
           },
           "fat_grams_per_100_grams": {
             "type": "number",
             "minimum": 0,
-            "description": "Fat in grams per 100 g, or per 100 ml of a drink",
+            "description": "Fat in grams per 100 g, or per 100 ml of a drink. Data from others, often incomplete: only the package counts.",
             "maximum": 100
           },
           "saturated_fat_grams_per_100_grams": {
             "type": "number",
             "minimum": 0,
-            "description": "Saturated fat in grams per 100 g, or per 100 ml of a drink",
+            "description": "Saturated fat in grams per 100 g, or per 100 ml of a drink. Data from others, often incomplete: only the package counts.",
             "maximum": 100
           },
           "carbohydrates_grams_per_100_grams": {
             "type": "number",
             "minimum": 0,
-            "description": "Carbohydrates in grams per 100 g, or per 100 ml of a drink",
+            "description": "Carbohydrates in grams per 100 g, or per 100 ml of a drink. Data from others, often incomplete: only the package counts.",
             "maximum": 100
           },
           "sugars_grams_per_100_grams": {
             "type": "number",
             "minimum": 0,
-            "description": "Sugars in grams per 100 g, or per 100 ml of a drink",
+            "description": "Sugars in grams per 100 g, or per 100 ml of a drink. Data from others, often incomplete: only the package counts.",
             "maximum": 100
           },
           "fiber_grams_per_100_grams": {
             "type": "number",
             "minimum": 0,
-            "description": "Fiber in grams per 100 g, or per 100 ml of a drink",
+            "description": "Fiber in grams per 100 g, or per 100 ml of a drink. Data from others, often incomplete: only the package counts.",
             "maximum": 100
           },
           "proteins_grams_per_100_grams": {
             "type": "number",
             "minimum": 0,
-            "description": "Proteins in grams per 100 g, or per 100 ml of a drink",
+            "description": "Proteins in grams per 100 g, or per 100 ml of a drink. Data from others, often incomplete: only the package counts.",
             "maximum": 100
           },
           "salt_grams_per_100_grams": {
             "type": "number",
             "minimum": 0,
-            "description": "Salt in grams per 100 g, or per 100 ml of a drink",
+            "description": "Salt in grams per 100 g, or per 100 ml of a drink. Data from others, often incomplete: only the package counts.",
             "maximum": 100
+          },
+          "sodium_grams_per_100_grams": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Sodium in grams per 100 g, or per 100 ml of a drink, calculated from the salt. Data from others, often incomplete: only the package counts."
+          },
+          "nutrients_per_100_grams": {
+            "type": "object",
+            "additionalProperties": false,
+            "minProperties": 1,
+            "description": "More nutrients per 100 g, or per 100 ml of a drink, with the unit in the name. Data from others, often incomplete: only the package counts.",
+            "properties": {
+              "trans_fat_grams": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Trans fat in grams",
+                "maximum": 100
+              },
+              "monounsaturated_fat_grams": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Monounsaturated fat in grams",
+                "maximum": 100
+              },
+              "polyunsaturated_fat_grams": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Polyunsaturated fat in grams",
+                "maximum": 100
+              },
+              "omega_3_fat_grams": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Omega-3 fat in grams",
+                "maximum": 100
+              },
+              "added_sugars_grams": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Added sugars in grams",
+                "maximum": 100
+              },
+              "starch_grams": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Starch in grams",
+                "maximum": 100
+              },
+              "polyols_grams": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Polyols (sugar alcohols) in grams",
+                "maximum": 100
+              },
+              "alcohol_percent_by_volume": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Alcohol in percent by volume",
+                "maximum": 100
+              },
+              "cholesterol_milligrams": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Cholesterol in milligrams"
+              },
+              "caffeine_milligrams": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Caffeine in milligrams"
+              },
+              "vitamin_a_micrograms": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Vitamin A (retinol equivalent) in micrograms"
+              },
+              "vitamin_b1_milligrams": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Vitamin B1 (thiamin) in milligrams"
+              },
+              "vitamin_b2_milligrams": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Vitamin B2 (riboflavin) in milligrams"
+              },
+              "vitamin_b3_milligrams": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Vitamin B3 (niacin) in milligrams"
+              },
+              "vitamin_b5_milligrams": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Vitamin B5 (pantothenic acid) in milligrams"
+              },
+              "vitamin_b6_milligrams": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Vitamin B6 in milligrams"
+              },
+              "vitamin_b7_micrograms": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Vitamin B7 (biotin) in micrograms"
+              },
+              "vitamin_b9_micrograms": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Vitamin B9 (folate) in micrograms"
+              },
+              "vitamin_b12_micrograms": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Vitamin B12 in micrograms"
+              },
+              "vitamin_c_milligrams": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Vitamin C in milligrams"
+              },
+              "vitamin_d_micrograms": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Vitamin D in micrograms"
+              },
+              "vitamin_e_milligrams": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Vitamin E in milligrams"
+              },
+              "vitamin_k_micrograms": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Vitamin K in micrograms"
+              },
+              "calcium_milligrams": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Calcium in milligrams"
+              },
+              "chloride_milligrams": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Chloride in milligrams"
+              },
+              "copper_milligrams": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Copper in milligrams"
+              },
+              "iodine_micrograms": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Iodine in micrograms"
+              },
+              "iron_milligrams": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Iron in milligrams"
+              },
+              "magnesium_milligrams": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Magnesium in milligrams"
+              },
+              "manganese_milligrams": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Manganese in milligrams"
+              },
+              "phosphorus_milligrams": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Phosphorus in milligrams"
+              },
+              "potassium_milligrams": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Potassium in milligrams"
+              },
+              "selenium_micrograms": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Selenium in micrograms"
+              },
+              "zinc_milligrams": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Zinc in milligrams"
+              }
+            }
           },
           "derived": {
             "$ref": "#/components/schemas/Derived"
@@ -412,6 +794,49 @@
           "gtin",
           "sources",
           "confidence"
+        ]
+      },
+      "Label": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Identifier, mostly of the labels of Open Food Facts",
+            "pattern": "^[a-z]{2}:\\S+$",
+            "examples": [
+              "en:eu-organic"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "description": "English name, only for well-known labels"
+          },
+          "kind": {
+            "type": "string",
+            "description": "What the label is about, only for well-known labels",
+            "enum": [
+              "organic",
+              "animal_welfare",
+              "origin",
+              "diet",
+              "environment",
+              "fair_trade",
+              "health",
+              "quality"
+            ]
+          },
+          "region": {
+            "type": "string",
+            "description": "Country or region of the label, missing for international ones",
+            "examples": [
+              "Germany",
+              "European Union"
+            ]
+          }
+        },
+        "required": [
+          "id"
         ]
       },
       "Derived": {
@@ -548,7 +973,7 @@
       },
       "Source": {
         "type": "string",
-        "description": "nudger: offers of mostly French shops. open_facts: Open Food Facts and its sister projects. common_crawl: product data in websites. crawler: websites of shops. price_lists: Serbian shops. argentine_prices: Argentine shops. safety_gate: products with an EU safety alert, which may concern a counterfeit with the barcode of the genuine product. discogs, musicbrainz: music. bnf: films and games. open_product_data: products of 2014. All others: official registers.",
+        "description": "nudger: offers of mostly French shops. open_facts: Open Food Facts and its sister projects. common_crawl: product data in websites. crawler: websites of shops. price_lists: Serbian shops. argentine_prices: Argentine shops. safety_gate: products with an EU safety alert, which may concern a counterfeit with the barcode of the genuine product. product_recalls: product names in the French recall register, which concern single batches, so this does NOT mean that the product is unsafe. discogs, musicbrainz: music. bnf: films and games. open_product_data: products of 2014. All others: official registers.",
         "enum": [
           "open_facts",
           "crawler",
@@ -568,7 +993,8 @@
           "musicbrainz",
           "eu_medical_devices",
           "argentine_prices",
-          "safety_gate"
+          "safety_gate",
+          "product_recalls"
         ]
       },
       "Failure": {
