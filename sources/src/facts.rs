@@ -42,10 +42,8 @@ impl Facts {
     pub fn skip(&mut self, reason: Skipped) {
         *self.skipped.entry(reason).or_default() += 1;
     }
-}
 
-impl Drop for Facts {
-    fn drop(&mut self) {
+    pub fn finish(self) -> Result<()> {
         println!("written: {}", self.written);
 
         for (reason, count) in &self.skipped {
@@ -55,5 +53,6 @@ impl Drop for Facts {
             let percent = *count as f64 * 100.0 / self.written as f64;
             println!("{field:?}: {percent:.2} %");
         }
+        self.writer.finish()
     }
 }

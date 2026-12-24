@@ -3,7 +3,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::path::Path;
 
 use anyhow::Result;
-use zstd::stream::write::AutoFinishEncoder;
+use zstd::Encoder;
 
 use crate::Fact;
 
@@ -11,7 +11,7 @@ pub const SHARDS: u64 = 64;
 const COMPRESSION: i32 = 3;
 
 pub struct ShardWriter {
-    files: Vec<AutoFinishEncoder<'static, File>>,
+    files: Vec<Encoder<'static, File>>,
 }
 
 impl ShardWriter {
@@ -21,7 +21,7 @@ impl ShardWriter {
                 let folder = directory.join(shard.to_string());
                 fs::create_dir_all(&folder)?;
                 let file = File::create(folder.join(format!("{name}.ndjson.zst")))?;
-                Ok(zstd::Encoder::new(file, COMPRESSION)?.auto_finish())
+                Ok(Encoder::new(file, COMPRESSION)?)
             })
             .collect::<Result<_>>()?;
         Ok(Self { files })
@@ -31,6 +31,13 @@ impl ShardWriter {
         let file = &mut self.files[(fact.gtin.number() / 10 % SHARDS) as usize];
         serde_json::to_writer(&mut *file, fact)?;
         file.write_all(b"\n")?;
+        Ok(())
+    }
+
+    pub fn finish(self) -> Result<()> {
+        for file in self.files {
+            file.finish()?.sync_all()?;
+        }
         Ok(())
     }
 }

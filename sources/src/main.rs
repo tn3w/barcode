@@ -23,17 +23,20 @@ fn main() -> Result<()> {
     match arguments[..] {
         ["nudger", directory] => {
             let mut facts = Facts::create(Path::new(directory), "nudger")?;
-            nudger::collect(&mut facts)
+            nudger::collect(&mut facts)?;
+            facts.finish()
         }
         ["open-facts", directory] => {
             let mut facts = Facts::create(Path::new(directory), "open-facts")?;
-            open_facts::collect(&mut facts)
+            open_facts::collect(&mut facts)?;
+            facts.finish()
         }
         ["web-data-commons", share, directory] => {
             let (part, parts) = web_data_commons::parse_share(share)?;
             let name = format!("web-data-commons-{part}");
             let mut facts = Facts::create(Path::new(directory), &name)?;
-            web_data_commons::collect(&mut facts, part, parts)
+            web_data_commons::collect(&mut facts, part, parts)?;
+            facts.finish()
         }
         _ => bail!("{USAGE}"),
     }

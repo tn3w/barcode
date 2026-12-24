@@ -16,7 +16,7 @@ fn facts_survive_a_round_trip() {
 
     let mut writer = ShardWriter::create(directory.path(), "test").unwrap();
     writer.write(&fact).unwrap();
-    drop(writer);
+    writer.finish().unwrap();
 
     let facts: Vec<Fact> = fs::read_dir(directory.path())
         .unwrap()
