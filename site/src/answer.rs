@@ -1,6 +1,6 @@
 use companies::{Companies, MatchedBy};
 use database::{Metadata, Product};
-use details::Details;
+use details::Texts;
 use products::{Field, Gtin, LABELS, Source, issuing_country};
 use serde_json::{Map, Value, json};
 
@@ -31,6 +31,7 @@ const CALCULATED: [(&str, &str, f64); 2] = [
     ),
 ];
 
+const ORGANIC: &str = "organic";
 const BASICS: [&[&str]; 5] = [
     &["name"],
     &["brand", "manufacturer"],
@@ -62,7 +63,7 @@ pub fn product(product: &Product, companies: &Companies) -> Map<String, Value> {
         }
     }
 
-    let mut derived = json!(derive(product));
+    let mut derived = derive(product);
     match companies.find(product) {
         Some((MatchedBy::Prefix, company)) => derived["company"] = json!(company),
         Some((_, company)) => {
@@ -91,10 +92,38 @@ pub fn product(product: &Product, companies: &Companies) -> Map<String, Value> {
     answer
 }
 
-fn derive(product: &Product) -> Details {
+fn derive(product: &Product) -> Value {
     let text = |field| product.fields.get(&field).map(String::as_str);
-    let name = text(Field::Name).unwrap_or_default();
-    details::derive(name, text(Field::Brand))
+    let has = |field, item: &str| {
+        let stated = text(field).unwrap_or_default();
+        stated.split_whitespace().any(|stated| {
+            let is_organic = LABELS
+                .get(stated)
+                .is_some_and(|label| label.kind == ORGANIC);
+            stated == item || (item == "en:organic" && is_organic)
+        })
+    };
+    let is_english = product.sources.contains(&Source::FoodDataCentral);
+    let ingredients = text(Field::Ingredients).filter(|_| is_english);
+    let mut details = details::derive(Texts {
+        name: text(Field::Name).unwrap_or_default(),
+        generic_name: text(Field::GenericName).unwrap_or_default(),
+        brand: text(Field::Brand),
+        quantity: text(Field::Quantity).unwrap_or_default(),
+        ingredients: ingredients.unwrap_or_default(),
+        is_food: is_food(product),
+    });
+    details.labels.retain(|label| !has(Field::Labels, label));
+    details
+        .allergens
+        .retain(|allergen| !has(Field::Allergens, allergen));
+
+    let labels: Vec<Value> = details.labels.iter().copied().map(label).collect();
+    let mut answer = json!(details);
+    if !labels.is_empty() {
+        answer["labels"] = labels.into();
+    }
+    answer
 }
 
 fn is_food(product: &Product) -> bool {

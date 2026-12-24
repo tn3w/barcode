@@ -1,0 +1,56 @@
+label	wording	exception
+en:organic	bio	bio[- ]?(oil|active|aktiv\w*|live|yog\w+|jog\w+|cultur\w*|kultur\w*|degrad\w*|ferment\w*|gas)|(mit|with|avec|con|met|med) bio[- ]?\w+|(à l['’]huile|in öl|all['’]olio|en aceite|in olio|i olje|in oil).*
+en:organic	biologiques?|biologisch(e[rsnm]?)?|biologic[oa]|biologic(i|he)|biologiškas	(à l['’]huile|in öl|all['’]olio|en aceite|in olio|i olje|in oil).*
+en:organic	[eé]col[oó]gic[oa]s?|[øö]kologis(k|ke|kt)|ekologisk[at]?|ekologiczn[yae]|luomu|mahe
+en:organic	öko	öko-tex
+en:organic	organic	with organic|organic (acids?|matter|chemistry)|(à l['’]huile|in öl|all['’]olio|en aceite|in olio|i olje|in oil).*
+en:vegan	vegane?[rsnm]?|v[eé]ganes?|vegan[oai]|vegansk[ta]?e?|wegańsk\w+
+en:vegetarian	vegetarian[oai]?|vegetarisch(e[rsnm]?)?|vegetarisk\w*|wegetariańsk\w+	vegetarian[- ]?(fed|diet)
+en:vegetarian	v[eé]g[eé]tarien(ne)?s?	piments? v[eé]g[eé]tariens?
+en:no-gluten	gluten[- ]?free|glutenfrei(e[rsnm]?)?|sans gluten|senza glutine|sin gluten|sem gl[uú]ten
+en:no-gluten	glutenvrije?|glutenfri(tt)?|bezglutenow\w+|bez lepku|glut[eé]nmentes|gluteeniton|sin tacc
+en:no-lactose	lactose[- ]?free|la[kc]tosefrei(e[rsnm]?)?|(sans|zero|0%) lactose|senza lattosio
+en:no-lactose	(sin|zero|sem) lactos[ae]|lactosevrije?|laktosfri(tt)?|laktosefri(tt)?|bez lakt[oó]zy
+en:no-lactose	laktoositon|delactosat[oa]|deslactosad[oa]
+en:no-added-sugar	no added sugars?|no sugars? added|ohne zuckerzusatz|sans sucres? ajout[eé]s?
+en:no-added-sugar	sans ajout de sucres?|senza zuccheri aggiunti|sin az[uú]car(es)? a[nñ]adid[oa]s?
+en:no-added-sugar	zonder toegevoegde suikers?|uden tilsat sukker|utan tillsatt socker
+en:no-added-sugar	bez dodatku cukru|sem adi[cç][aã]o de a[cç][uú]car(es)?
+en:no-sugar	sugar[- ]?free|zuckerfrei(e[rsnm]?)?|ohne zucker|senza zucchero|suikervrije?	zero sugar added|zuckerfreier \w+|sugar[- ]?free (filling|coating)
+en:no-sugar	sans sucres?|sin az[uú]car|sem a[cç][uú]car	(sucres?|car(es)?) (a[nñ]adid|adicionad|ajout)\w+
+en:no-sugar	sockerfri(tt)?|sukkerfri(tt)?|bez cukru|zero (sugar|zucchero|az[uú]car)	zero sugar added|zuckerfreier \w+|sugar[- ]?free (filling|coating)
+en:no-alcohol	alcohol[- ]?free|non[- ]alcoholic|alkoholfrei(e[rsnm]?)?|sans alcool|senza alcool
+en:no-alcohol	analcolic[oa]|sin alcohol|sem [aá]lcool|alcoholvrije?|alkoholfri(tt)?
+en:no-alcohol	bezalkoholow\w+|nealkoholick\w+
+de:ohne-gentechnik	ohne gentechnik|gentechnikfrei(e[rsnm]?)?
+en:no-gmos	non[- ]gmo|gmo[- ]free	made with non[- ]gmo
+en:no-palm-oil	palm[- ]oil[- ]free|(no|without) palm oil|sans huile de palme|ohne palmöl|palmölfrei
+en:no-palm-oil	senza olio di palma|sin aceite de palma|zonder palmolie|utan palmolja|uden palmeolie
+de:haltungsform-1-stall	haltungs(form|stufe):? ?1
+de:haltungsform-2-stall-platz	haltungs(form|stufe):? ?2|stall ?(\+|plus) ?platz
+de:haltungsform-3-frischluftklima	haltungs(form|stufe):? ?3|frischluftstall|außenklima
+de:haltungsform-4-auslauf-weide	haltungs(form|stufe):? ?4
+de:haltungsform-5-bio	haltungs(form|stufe):? ?5
+fr:lait-de-paturage	weidemilch|lait de p[aâ]turages?|weidemelk|pasture milk
+en:free-range	free[- ]range|freilandhaltung|freilandeier|frilandsæg|frittg[aå]ende	(au|aux|con|mit|with|et|and|using|contains?)\b.*?(free[- ]range|freiland\w+)
+en:free-range	[eé]lev[eé]e?s? en plein air|(œ|oe)ufs? (de )?plein air|vrije uitloop	(au|aux|con|mit|with|et|and|using|contains?)\b.*?plein air
+en:free-range	gallinas camperas|huevos camperos	(au|aux|con|mit|with|et|and|using|contains?)\b.*?camper[oa]s
+en:pdo	(?-i:AOP|DOP|AOC)\b.*\b(rouge|blanc|ros[eé]|75 ?cl)|^aop .+	.*\b(au|aux|avec|con|al|alla|mit|with|saveur|et|e|y|and|und|&|\+)\b.*(AOP|DOP|PDO|AOC|IGP|I\.G\.P)
+en:pdo	^(grana padano|parmigiano[- ]reggiano|gorgonzola|feta|pecorino romano|asiago)\b.*\b(DOP|PDO|AOP|g\.U\.)	.*\b(au|aux|avec|con|al|alla|mit|with|saveur|et|e|y|and|und|s[eé]same|noix)\b.*|.*[&+].*
+en:pdo	^(mozzarella di bufala campana|prosciutto di (parma|san daniele)|taleggio)\b.*\b(DOP|PDO|AOP)	.*\b(au|aux|avec|con|al|alla|mit|with|saveur|et|e|y|and|und|s[eé]same|noix)\b.*|.*[&+].*
+en:pdo	^(comt[eé]|cantal|roquefort|reblochon|beaufort|morbier|saint-nectaire|bleu d'auvergne)\b.*\bAOP	.*\b(au|aux|avec|con|al|alla|mit|with|saveur|et|e|y|and|und|s[eé]same|noix)\b.*|.*[&+].*
+en:pdo	^(camembert de normandie|brie de meaux|ossau[- ]iraty|gruy[eè]re|munster|laguiole)\b.*\bAOP	.*\b(au|aux|avec|con|al|alla|mit|with|saveur|et|e|y|and|und|s[eé]same|noix)\b.*|.*[&+].*
+en:pgi	(?-i:IGP)\b.*\b(rouge|blanc|ros[eé]|75 ?cl)|^igp .+	.*\b(au|aux|avec|con|al|alla|mit|with|saveur|et|e|y|and|und|&|\+)\b.*(AOP|DOP|PDO|AOC|IGP|I\.G\.P)
+en:pgi	^(riz de camargue|bresaola della valtellina|aceto balsamico di modena|speck alto adige)\b.*\bI\.?G\.?P\b	.*\b(au|aux|avec|con|al|alla|mit|with|saveur|et|e|y|and|und|&|\+)\b.*(AOP|DOP|PDO|AOC|IGP|I\.G\.P)
+en:pgi	^(mortadella bologna|piadina romagnola|cioccolato di modica|vinaigre balsamique de mod[eè]ne)\b.*\bI\.?G\.?P\b	.*\b(au|aux|avec|con|al|alla|mit|with|saveur|et|e|y|and|und|&|\+)\b.*(AOP|DOP|PDO|AOC|IGP|I\.G\.P)
+fr:label-rouge	label rouge
+fr:bleu-blanc-coeur	bleu[- ]blanc[- ]c(œ|oe)ur
+en:sustainable-seafood-msc	(?-i:MSC)
+en:responsible-aquaculture-asc	(?-i:ASC)
+en:fair-trade	fair[- ]?trade|commerce [eé]quitable|max havelaar	with (organic )?fair[- ]?trade
+en:rainforest-alliance	rainforest alliance
+en:demeter	demeter
+en:bioland	bioland
+en:halal	halal|helal
+en:fsc	(?-i:FSC)
+en:pefc	(?-i:PEFC)

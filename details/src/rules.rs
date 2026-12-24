@@ -200,6 +200,10 @@ pub struct Details {
     pub colors: Vec<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub size: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub labels: Vec<&'static str>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub allergens: Vec<&'static str>,
 }
 
 pub fn read(name: &str, brand: Option<&str>, category: Option<Category>) -> Details {
@@ -232,6 +236,7 @@ pub fn read(name: &str, brand: Option<&str>, category: Option<Category>) -> Deta
         }),
         colors: read_colors(name, brand, category),
         size: read_size(name, category),
+        ..Details::default()
     }
 }
 
@@ -291,7 +296,7 @@ fn measure(number: &str, unit: &str) -> Option<Measure> {
     })
 }
 
-fn read_number(text: &str) -> Option<f64> {
+pub fn read_number(text: &str) -> Option<f64> {
     let is_ambiguous = text
         .split_once(['.', ','])
         .is_some_and(|(whole, rest)| rest.len() == 3 && whole != "0");

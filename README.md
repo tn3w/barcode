@@ -8,7 +8,7 @@ What is behind a barcode? An open database of products by GTIN (EAN, UPC), built
 | `sources` | Turns open datasets into facts |
 | `crawler` | Collects schema.org product data from Common Crawl and from shops |
 | `database` | Merges facts into one small file and reads it |
-| `details` | Reads a category and measures out of names, with a small classifier |
+| `details` | Reads a category, measures, labels and allergens out of texts, see its [README](details/README.md) |
 | `companies` | Finds the company behind a product, see its [README](companies/README.md) |
 | `site` | API and page |
 

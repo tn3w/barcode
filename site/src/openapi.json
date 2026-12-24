@@ -998,7 +998,7 @@
             "description": "Pieces in the package"
           },
           "quantity": {
-            "description": "Content, in g or ml",
+            "description": "Content in g or ml: the total of the printed quantity, or what the name says",
             "$ref": "#/components/schemas/Measure"
           },
           "capacity": {
@@ -1071,6 +1071,29 @@
           "company": {
             "description": "Probable company or brand, only for products without a known brand and manufacturer: nearly all known products whose barcodes start with the same digits belong to it. In tests 1 in 100 was wrong, 1 in 20 of foods.",
             "$ref": "#/components/schemas/Company"
+          },
+          "labels": {
+            "type": "array",
+            "minItems": 1,
+            "description": "Labels and claims read out of the name, only those that no source states. In samples about 2 in 100 were wrong. A missing label says nothing.",
+            "items": {
+              "$ref": "#/components/schemas/Label"
+            }
+          },
+          "allergens": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "description": "Allergens found in the English ingredients of products that USDA FoodData Central knows, only those that no source states, as identifiers like in allergens. Many are not recognised: only the package counts. A missing allergen does NOT mean that the product is free of it.",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z]{2}:\\S+$"
+            },
+            "examples": [
+              [
+                "en:milk"
+              ]
+            ]
           }
         }
       },

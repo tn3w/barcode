@@ -196,6 +196,34 @@ async fn derived_details_are_apart_and_described() {
 }
 
 #[tokio::test]
+async fn food_is_read_out_of_texts() {
+    let directory = TempDir::new().unwrap();
+    let mut stated = fact(PEN, "Vegane Haferkekse Bio");
+    stated.fields.insert(Field::FirstMonth, "2019-03".into());
+    let mut second = fact(PEN, "Vegane Haferkekse Bio");
+    second.source = Source::FoodDataCentral;
+    second.fields = BTreeMap::from([
+        (Field::Quantity, "2 x 150 g".into()),
+        (Field::Ingredients, "wheat flour, milk".into()),
+    ]);
+    write_facts(directory.path(), &[stated, second]);
+    let store = open(directory.path());
+
+    let (_, _, body) = get(&store, &format!("/api/gtin/{PEN}")).await;
+    let product = assert_described("Product", &body);
+    let derived = &product["derived"];
+    assert_eq!(derived["labels"].as_array().unwrap().len(), 1);
+    assert_eq!(derived["labels"][0]["id"], "en:vegan");
+    assert_eq!(derived["allergens"], json!(["en:gluten"]));
+    assert_eq!(derived["quantity"], json!({"number": 300.0, "unit": "g"}));
+    assert_eq!(product["first_month"], "2019-03");
+    assert_eq!(
+        product["field_sources"]["food_data_central"],
+        json!(["quantity", "ingredients"])
+    );
+}
+
+#[tokio::test]
 async fn failures_are_explained_and_not_cached() {
     let (_directory, store) = store("Stift");
     for (path, expected_status, error) in [

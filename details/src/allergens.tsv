@@ -1,0 +1,12 @@
+allergen	wording	exception
+en:milk	milk|buttermilk|whey|casein|caseinate|lactose|cheeses?|yogurt	(coconut|almond|oat|rice|cashew|hemp|soy|nut|pea|macadamia|walnut|vegan|non-?dairy|dairy[- ]free|plant[- ]based)[- ](milk|cheese|yogurt)|milk thistle|(milk|lactose|dairy)[- ]free
+en:gluten	wheat|barley|rye|spelt|triticale|semolina	(wheat|gluten)[- ]free|(wheat|barley)[- ]?grass
+en:soybeans	soy|soya|soybeans?|tofu	soy(bean)? oil|soy[- ]free
+en:eggs	eggs?	egg[- ]free|egg replacer
+en:peanuts	peanuts?	peanut[- ]free
+en:nuts	almonds?|cashews?|walnuts?|hazelnuts?|pecans?|pistachios?|macadamias?	nut[- ]free
+en:sesame-seeds	sesame|tahini
+en:fish	fish|anchov(y|ies)|salmon|tuna|cod|tilapia|pollock
+en:crustaceans	shrimps?|crab|lobster|crayfish|prawns?	crab ?apples?|imitation crab|crab flavou?r\w*|prawn cocktail
+en:mustard	mustard	mustard greens
+en:celery	celery
