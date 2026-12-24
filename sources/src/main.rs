@@ -14,6 +14,7 @@ mod open_facts;
 mod open_product_data;
 mod price_lists;
 mod product_registers;
+mod safety_gate;
 mod table;
 
 use std::env;
@@ -38,7 +39,8 @@ sources musicbrainz <directory>
 sources open-product-data <directory>
 sources bnf <directory>
 sources eu-medical-devices <directory>
-sources argentine-prices <directory>";
+sources argentine-prices <directory>
+sources safety-gate <directory>";
 
 fn main() -> Result<()> {
     let arguments: Vec<String> = env::args().skip(1).collect();
@@ -68,6 +70,7 @@ fn collect(kind: &str, directory: &Path) -> Result<()> {
         "bnf" => bnf::collect,
         "eu-medical-devices" => eu_medical_devices::collect,
         "argentine-prices" => argentine_prices::collect,
+        "safety-gate" => safety_gate::collect,
         _ => bail!("{USAGE}"),
     };
     let mut facts = Facts::create(directory, kind)?;

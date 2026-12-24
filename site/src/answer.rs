@@ -182,5 +182,9 @@ pub fn attribution(source: Source) -> (&'static str, &'static str) {
             "Precios Claros - Base SEPA, Argentina",
             "https://datos.produccion.gob.ar/dataset/sepa-precios",
         ),
+        Source::SafetyGate => (
+            "Safety Gate, European Commission",
+            "https://ec.europa.eu/safety-gate-alerts",
+        ),
     }
 }

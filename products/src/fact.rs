@@ -37,6 +37,7 @@ pub enum Source {
     Musicbrainz,
     EuMedicalDevices,
     ArgentinePrices,
+    SafetyGate,
 }
 
 #[derive(
