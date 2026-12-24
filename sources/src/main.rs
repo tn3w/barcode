@@ -4,6 +4,8 @@ mod facts;
 mod food_data_central;
 mod nudger;
 mod open_facts;
+mod product_registers;
+mod table;
 mod web_data_commons;
 
 use std::env;
@@ -16,6 +18,7 @@ use crate::facts::Facts;
 const USAGE: &str = "sources nudger <directory>
 sources open-facts <directory>
 sources food-data-central <directory>
+sources clothing-labels <directory>
 sources web-data-commons <part>/<parts> <directory>";
 
 fn main() -> Result<()> {
@@ -40,6 +43,7 @@ fn collect(kind: &str, directory: &Path) -> Result<()> {
         "nudger" => nudger::collect,
         "open-facts" => open_facts::collect,
         "food-data-central" => food_data_central::collect,
+        "clothing-labels" => product_registers::collect_clothing_labels,
         _ => bail!("{USAGE}"),
     };
     let mut facts = Facts::create(directory, kind)?;

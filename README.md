@@ -27,5 +27,6 @@ It also contains these official registers:
 | Source | Data | License |
 |---|---|---|
 | `food-data-central` | [USDA FoodData Central](https://fdc.nal.usda.gov), branded foods | [CC0 1.0](https://fdc.nal.usda.gov/api-guide/) |
+| `clothing-labels` | [Affichage environnemental des vêtements](https://www.data.gouv.fr/datasets/6926d87a651def3a68c211ec) | [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence) |
 
 All registers were changed: only barcodes and a few fields are taken, and texts are cleaned.

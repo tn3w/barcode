@@ -15,6 +15,7 @@ jobs:
           - nudger
           - open-facts
           - food-data-central
+          - clothing-labels
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:

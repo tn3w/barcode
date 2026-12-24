@@ -7,6 +7,7 @@ publish.workspace = true
 
 [dependencies]
 anyhow.workspace = true
+chrono = { version = "0.4", default-features = false, features = ["now"] }
 csv = "1"
 flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
 htmlize = { version = "1", features = ["unescape"] }
