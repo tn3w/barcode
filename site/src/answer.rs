@@ -31,13 +31,28 @@ const CALCULATED: [(&str, &str, f64); 2] = [
     ),
 ];
 
+const BASICS: [&[&str]; 5] = [
+    &["name"],
+    &["brand", "manufacturer"],
+    &["category", "category_id"],
+    &["image_url"],
+    &["quantity", "weight_grams", "size", "height_millimeters"],
+];
+const BASICS_OF_FOOD: [&[&str]; 5] = [
+    &["ingredients"],
+    &["energy_kilocalories_per_100_grams"],
+    &["fat_grams_per_100_grams"],
+    &["proteins_grams_per_100_grams"],
+    &["salt_grams_per_100_grams"],
+];
+
 pub fn product(product: &Product, companies: &Companies) -> Map<String, Value> {
     let mut answer = Map::new();
     answer.insert("gtin".into(), product.gtin.to_string().into());
 
     for (field, text) in &product.fields {
-        if let Some((name, value)) = field_answer(product.gtin, *field, text) {
-            answer.insert(name.into(), value);
+        if let Some(value) = field_value(product.gtin, *field, text) {
+            answer.insert(field_name(*field).into(), value);
         }
     }
 
@@ -61,6 +76,10 @@ pub fn product(product: &Product, companies: &Companies) -> Map<String, Value> {
     if let Some(country) = issuing_country(product.gtin) {
         answer.insert("issuing_country".into(), country.name.into());
     }
+    let barcode_type = json!(product.gtin.barcode_type());
+    answer.insert("barcode_type".into(), barcode_type);
+    let completeness = completeness(&answer, is_food(product));
+    answer.insert("completeness".into(), completeness.into());
     answer.insert("sources".into(), json!(product.sources));
     if let Some(website) = &product.website {
         answer.insert("website".into(), website.as_str().into());
@@ -78,67 +97,144 @@ fn derive(product: &Product) -> Details {
     details::derive(name, text(Field::Brand))
 }
 
-fn field_answer(gtin: Gtin, field: Field, text: &str) -> Option<(&'static str, Value)> {
+fn is_food(product: &Product) -> bool {
+    let has = |field| product.fields.contains_key(&field);
+    let image = product.fields.get(&Field::Image);
+
+    product.sources.contains(&Source::FoodDataCentral)
+        || image.is_some_and(|image| image.starts_with("food/"))
+        || [Field::EnergyKcal, Field::NutriScore, Field::NovaGroup]
+            .into_iter()
+            .any(has)
+}
+
+fn completeness(answer: &Map<String, Value>, is_food: bool) -> f64 {
+    let is_known = |names: &[&str]| names.iter().any(|name| answer.contains_key(*name));
+    let mut basics = BASICS.to_vec();
+    if is_food {
+        basics.extend(BASICS_OF_FOOD);
+    }
+    let known = basics.iter().filter(|names| is_known(names)).count();
+    round(known as f64 / basics.len() as f64)
+}
+
+fn field_sources(text: &str) -> Value {
+    let read = |fields: &str| {
+        let fields = fields
+            .split(',')
+            .filter_map(|field| serde_json::from_value(field.into()).ok());
+        Some(fields.map(field_name).collect())
+    };
+    pairs(text, read)
+}
+
+fn field_name(field: Field) -> &'static str {
+    match field {
+        Field::Name => "name",
+        Field::Language => "language",
+        Field::Brand => "brand",
+        Field::Manufacturer => "manufacturer",
+        Field::Model => "model",
+        Field::Category => "category",
+        Field::Quantity => "quantity",
+        Field::Weight => "weight_grams",
+        Field::Width => "width_millimeters",
+        Field::Height => "height_millimeters",
+        Field::Depth => "depth_millimeters",
+        Field::Color => "color",
+        Field::Size => "size",
+        Field::Material => "material",
+        Field::Audience => "audience",
+        Field::Origin => "origin",
+        Field::Image => "image_url",
+        Field::Ingredients => "ingredients",
+        Field::Allergens => "allergens",
+        Field::Labels => "labels",
+        Field::PackagingShapes => "packaging_shapes",
+        Field::NutriScore => "nutri_score",
+        Field::NovaGroup => "nova_group",
+        Field::EnergyKcal => "energy_kilocalories_per_100_grams",
+        Field::Fat => "fat_grams_per_100_grams",
+        Field::SaturatedFat => "saturated_fat_grams_per_100_grams",
+        Field::Carbohydrates => "carbohydrates_grams_per_100_grams",
+        Field::Sugars => "sugars_grams_per_100_grams",
+        Field::Fiber => "fiber_grams_per_100_grams",
+        Field::Proteins => "proteins_grams_per_100_grams",
+        Field::Salt => "salt_grams_per_100_grams",
+        Field::GenericName => "generic_name",
+        Field::CategoryId => "category_id",
+        Field::Countries => "countries",
+        Field::ProducerCodes => "producer_codes",
+        Field::ServingSize => "serving_size",
+        Field::Nutrients => "nutrients_per_100_grams",
+        Field::NutriScorePoints => "nutri_score_points",
+        Field::GreenScore => "green_score",
+        Field::Additives => "additives",
+        Field::Traces => "traces",
+        Field::IngredientAnalysis => "ingredient_analysis",
+        Field::PackagingMaterials => "packaging_materials",
+        Field::MonthsAfterOpening => "months_after_opening",
+        Field::FirstMonth => "first_month",
+        Field::Websites => "website_count",
+        Field::FieldSources => "field_sources",
+    }
+}
+
+fn field_value(gtin: Gtin, field: Field, text: &str) -> Option<Value> {
     let words = Some(Value::from(text));
     let number = || text.parse::<f64>().ok().map(Value::from);
     let integer = || text.parse::<i64>().ok().map(Value::from);
     let list = || Some(json!(text.split_whitespace().collect::<Vec<_>>()));
 
-    let (name, value) = match field {
-        Field::Name => ("name", words),
-        Field::Language => ("language", words),
-        Field::Brand => ("brand", words),
-        Field::Manufacturer => ("manufacturer", words),
-        Field::Model => ("model", words),
-        Field::Category => ("category", words),
-        Field::Quantity => ("quantity", words),
-        Field::Weight => ("weight_grams", measure(text, &GRAMS)),
-        Field::Width => ("width_millimeters", measure(text, &MILLIMETERS)),
-        Field::Height => ("height_millimeters", measure(text, &MILLIMETERS)),
-        Field::Depth => ("depth_millimeters", measure(text, &MILLIMETERS)),
-        Field::Color => ("color", words),
-        Field::Size => ("size", words),
-        Field::Material => ("material", words),
-        Field::Audience => ("audience", words),
-        Field::Origin => ("origin", words),
-        Field::Image => ("image_url", image_url(gtin, text).map(Value::from)),
-        Field::Ingredients => ("ingredients", words),
-        Field::Allergens => ("allergens", list()),
-        Field::Labels => ("labels", Some(text.split_whitespace().map(label).collect())),
-        Field::PackagingShapes => ("packaging_shapes", list()),
-        Field::NutriScore => ("nutri_score", words),
-        Field::NovaGroup => ("nova_group", integer()),
-        Field::EnergyKcal => ("energy_kilocalories_per_100_grams", number()),
-        Field::Fat => ("fat_grams_per_100_grams", number()),
-        Field::SaturatedFat => ("saturated_fat_grams_per_100_grams", number()),
-        Field::Carbohydrates => ("carbohydrates_grams_per_100_grams", number()),
-        Field::Sugars => ("sugars_grams_per_100_grams", number()),
-        Field::Fiber => ("fiber_grams_per_100_grams", number()),
-        Field::Proteins => ("proteins_grams_per_100_grams", number()),
-        Field::Salt => ("salt_grams_per_100_grams", number()),
-        Field::GenericName => ("generic_name", words),
-        Field::CategoryId => ("category_id", words),
-        Field::Countries => ("countries", list()),
-        Field::ProducerCodes => ("producer_codes", list()),
-        Field::ServingSize => ("serving_size", words),
-        Field::Nutrients => (
-            "nutrients_per_100_grams",
-            Some(pairs(text, |amount| {
-                amount.parse::<f64>().ok().map(Value::from)
-            })),
-        ),
-        Field::NutriScorePoints => ("nutri_score_points", integer()),
-        Field::GreenScore => ("green_score", words),
-        Field::Additives => ("additives", list()),
-        Field::Traces => ("traces", list()),
-        Field::IngredientAnalysis => (
-            "ingredient_analysis",
-            Some(pairs(text, |answer| Some(answer.into()))),
-        ),
-        Field::PackagingMaterials => ("packaging_materials", list()),
-        Field::MonthsAfterOpening => ("months_after_opening", integer()),
-    };
-    Some((name, value?))
+    match field {
+        Field::Name
+        | Field::Language
+        | Field::Brand
+        | Field::Manufacturer
+        | Field::Model
+        | Field::Category
+        | Field::Quantity
+        | Field::Color
+        | Field::Size
+        | Field::Material
+        | Field::Audience
+        | Field::Origin
+        | Field::Ingredients
+        | Field::NutriScore
+        | Field::GenericName
+        | Field::CategoryId
+        | Field::ServingSize
+        | Field::GreenScore
+        | Field::FirstMonth => words,
+        Field::Weight => measure(text, &GRAMS),
+        Field::Width | Field::Height | Field::Depth => measure(text, &MILLIMETERS),
+        Field::Image => image_url(gtin, text).map(Value::from),
+        Field::Allergens
+        | Field::PackagingShapes
+        | Field::Countries
+        | Field::ProducerCodes
+        | Field::Additives
+        | Field::Traces
+        | Field::PackagingMaterials => list(),
+        Field::Labels => Some(text.split_whitespace().map(label).collect()),
+        Field::NovaGroup
+        | Field::NutriScorePoints
+        | Field::MonthsAfterOpening
+        | Field::Websites => integer(),
+        Field::EnergyKcal
+        | Field::Fat
+        | Field::SaturatedFat
+        | Field::Carbohydrates
+        | Field::Sugars
+        | Field::Fiber
+        | Field::Proteins
+        | Field::Salt => number(),
+        Field::Nutrients => Some(pairs(text, |amount| {
+            amount.parse::<f64>().ok().map(Value::from)
+        })),
+        Field::IngredientAnalysis => Some(pairs(text, |answer| Some(answer.into()))),
+        Field::FieldSources => Some(field_sources(text)),
+    }
 }
 
 fn label(identifier: &str) -> Value {

@@ -36,10 +36,40 @@ impl Gtin {
         matches!(self.0 / 10_000_000_000, 978 | 979)
     }
 
+    pub fn barcode_type(self) -> BarcodeType {
+        let prefix = self.0 / 10_000_000_000;
+
+        match prefix {
+            _ if self.is_store_internal() => BarcodeType::StoreInternal,
+            _ if self.0 <= 99_999_999 => BarcodeType::Ean8,
+            977 => BarcodeType::Periodical,
+            978 | 979 => BarcodeType::Book,
+            50..=59 | 980..=984 | 990..=999 => BarcodeType::Coupon,
+            0..=99 => BarcodeType::UpcA,
+            100..=999 => BarcodeType::Ean13,
+            9000.. => BarcodeType::VariableMeasure,
+            _ => BarcodeType::Case,
+        }
+    }
+
     pub fn is_store_internal(self) -> bool {
         let prefix = self.0 / 10_000_000_000;
         matches!(prefix, 20..=29 | 40..=49 | 200..=299)
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BarcodeType {
+    Ean8,
+    UpcA,
+    Ean13,
+    Case,
+    VariableMeasure,
+    StoreInternal,
+    Book,
+    Periodical,
+    Coupon,
 }
 
 impl fmt::Display for Gtin {
@@ -105,5 +135,22 @@ mod tests {
         assert!(Gtin::parse("9780306406157").unwrap().is_book());
         assert!(Gtin::parse("2000000000008").unwrap().is_store_internal());
         assert!(!Gtin::parse("4006381333931").unwrap().is_store_internal());
+    }
+
+    #[test]
+    fn knows_types_of_barcodes() {
+        for (code, expected) in [
+            ("96385074", BarcodeType::Ean8),
+            ("036000291452", BarcodeType::UpcA),
+            ("4006381333931", BarcodeType::Ean13),
+            ("10614141000415", BarcodeType::Case),
+            ("90614141000411", BarcodeType::VariableMeasure),
+            ("2000000000008", BarcodeType::StoreInternal),
+            ("9780306406157", BarcodeType::Book),
+            ("9771234567898", BarcodeType::Periodical),
+        ] {
+            let gtin = Gtin::parse(code).unwrap_or_else(|| panic!("{code}"));
+            assert_eq!(gtin.barcode_type(), expected, "{code}");
+        }
     }
 }

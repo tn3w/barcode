@@ -136,3 +136,27 @@ fn single_offer_needs_a_brand() {
     assert_eq!(confidence(OFFER), Confidence::Low);
     assert_eq!(confidence(&branded), Confidence::Medium);
 }
+
+#[test]
+fn origins_of_the_facts_are_noted() {
+    let mut first = fact(
+        Source::OpenFacts,
+        "a.com",
+        &[(Field::Name, "Haferkekse"), (Field::FirstMonth, "2019-03")],
+    );
+    let second = fact(
+        Source::FoodDataCentral,
+        "b.com",
+        &[(Field::Quantity, "150 g")],
+    );
+    let product = merge_product(&[first.clone(), second]);
+    let sources = "open_facts=name food_data_central=quantity";
+    assert_eq!(text(&product, Field::FieldSources), Some(sources));
+    assert_eq!(text(&product, Field::FirstMonth), Some("2019-03"));
+    assert_eq!(text(&product, Field::Websites), Some("2"));
+
+    first.fields.insert(Field::FirstMonth, first.month.clone());
+    let product = merge_product(&[first]);
+    let noted = [Field::FieldSources, Field::FirstMonth, Field::Websites];
+    assert_eq!(noted.map(|field| text(&product, field)), [None; 3]);
+}

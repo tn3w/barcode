@@ -766,6 +766,30 @@
               "Germany"
             ]
           },
+          "barcode_type": {
+            "type": "string",
+            "description": "Kind of barcode, read from its digits. case: a shipping unit of several products. variable_measure: a case sold by weight. store_internal: given out by a shop itself, other shops use it for other products. coupon: a prefix reserved for coupons, which some companies use for products.",
+            "enum": [
+              "ean8",
+              "upc_a",
+              "ean13",
+              "case",
+              "variable_measure",
+              "store_internal",
+              "book",
+              "periodical",
+              "coupon"
+            ]
+          },
+          "completeness": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Share of the basic facts that are known: name, brand or manufacturer, category, picture, quantity or a measure, and of food also ingredients, energy, fat, proteins and salt. It says nothing about whether they are right.",
+            "examples": [
+              0.8
+            ]
+          },
           "sources": {
             "type": "array",
             "description": "Which sources know this barcode",
@@ -775,9 +799,41 @@
               "$ref": "#/components/schemas/Source"
             }
           },
+          "field_sources": {
+            "type": "object",
+            "minProperties": 2,
+            "description": "Which facts come from which source: the names of the fields for each source. Left out if a single source stated everything.",
+            "propertyNames": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "additionalProperties": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string"
+              }
+            },
+            "examples": [
+              {
+                "open_facts": [
+                  "name",
+                  "brand"
+                ],
+                "food_data_central": [
+                  "ingredients"
+                ]
+              }
+            ]
+          },
           "website": {
             "type": "string",
             "description": "Website that the name was found on"
+          },
+          "website_count": {
+            "type": "integer",
+            "minimum": 2,
+            "description": "How many websites offer or describe the product. Left out if fewer than two are known."
           },
           "confidence": {
             "type": "string",
@@ -792,10 +848,17 @@
             "type": "string",
             "description": "Month of the newest information, year and month",
             "pattern": "^[0-9]{4}-[0-9]{2}$"
+          },
+          "first_month": {
+            "type": "string",
+            "description": "Month a source first had the product, if it is earlier than month",
+            "pattern": "^[0-9]{4}-[0-9]{2}$"
           }
         },
         "required": [
           "gtin",
+          "barcode_type",
+          "completeness",
           "sources",
           "confidence"
         ]

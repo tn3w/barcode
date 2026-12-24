@@ -86,9 +86,24 @@ pub fn merge_product(facts: &[Fact]) -> Product {
     }
     drop_repetitions(&mut fields);
     move_size_out_of_model(&mut fields);
+    fields.remove(&Field::FirstMonth);
 
     let fact = name.as_ref().map_or(&facts[0], |name| name.fact);
     let newest = facts.iter().map(|fact| &fact.month).max();
+    let metadata = [
+        (Field::FieldSources, field_sources(&fields, facts)),
+        (
+            Field::FirstMonth,
+            first_month(facts).filter(|first| Some(first) != newest),
+        ),
+        (Field::Websites, website_count(facts)),
+    ];
+    fields.extend(
+        metadata
+            .map(|(field, text)| Some((field, text?)))
+            .into_iter()
+            .flatten(),
+    );
 
     Product {
         gtin: fact.gtin,
@@ -98,6 +113,48 @@ pub fn merge_product(facts: &[Fact]) -> Product {
         sources: facts.iter().map(|fact| fact.source).collect(),
         fields,
     }
+}
+
+fn field_sources(fields: &BTreeMap<Field, String>, facts: &[Fact]) -> Option<String> {
+    let mut names: BTreeMap<Source, Vec<String>> = BTreeMap::new();
+
+    for (field, text) in fields {
+        let candidates = candidates(*field, facts.iter());
+        let sources = candidates.iter().filter(|candidate| {
+            let items: Vec<&str> = candidate.text.split_whitespace().collect();
+            match field.is_list() {
+                true => text.split(' ').any(|item| items.contains(&item)),
+                false => *text == items.join(" "),
+            }
+        });
+        let sources = sources.map(|candidate| candidate.fact.source).unique();
+        let most = if field.is_list() { usize::MAX } else { 1 };
+
+        for source in sources.take(most) {
+            names.entry(source).or_default().push(field.to_string());
+        }
+    }
+    if names.len() < 2 {
+        return None;
+    }
+    let texts = names
+        .iter()
+        .map(|(source, fields)| format!("{source}={}", fields.join(",")));
+    Some(texts.collect::<Vec<_>>().join(" "))
+}
+
+fn first_month(facts: &[Fact]) -> Option<String> {
+    let firsts = facts
+        .iter()
+        .filter_map(|fact| fact.fields.get(&Field::FirstMonth));
+    let months = facts.iter().map(|fact| &fact.month).chain(firsts);
+    months.filter(|month| !month.is_empty()).min().cloned()
+}
+
+fn website_count(facts: &[Fact]) -> Option<String> {
+    let websites = facts.iter().filter_map(|fact| fact.website.as_ref());
+    let count = websites.unique().count();
+    (count > 1).then(|| count.to_string())
 }
 
 fn joined_lists(field: Field, facts: &[Fact]) -> Option<String> {

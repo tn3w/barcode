@@ -12,6 +12,7 @@ use tempfile::TempDir;
 use tower::ServiceExt;
 
 const PEN: &str = "4006381333931";
+const PENS: [&str; 3] = [PEN, "4006381333948", "4006381333955"];
 
 fn fact(barcode: &str, name: &str) -> Fact {
     Fact {
@@ -46,22 +47,23 @@ fn fact(barcode: &str, name: &str) -> Fact {
 }
 
 fn write_database(directory: &Path, name: &str) {
-    write_facts(directory, |barcode| fact(barcode, name));
+    write_facts(directory, &PENS.map(|barcode| fact(barcode, name)));
 }
 
 fn write_database_with_brand(directory: &Path, brand: &str) {
-    write_facts(directory, |barcode| {
+    let facts = PENS.map(|barcode| {
         let mut fact = fact(barcode, "Stift");
         fact.fields.insert(Field::Brand, brand.into());
         fact
     });
+    write_facts(directory, &facts);
 }
 
-fn write_facts(directory: &Path, fact: impl Fn(&str) -> Fact) {
+fn write_facts(directory: &Path, products: &[Fact]) {
     let (facts, merged) = (directory.join("facts"), directory.join("merged"));
     let mut writer = ShardWriter::create(&facts, "test").unwrap();
-    for barcode in [PEN, "4006381333948", "4006381333955"] {
-        writer.write(&fact(barcode)).unwrap();
+    for product in products {
+        writer.write(product).unwrap();
     }
     writer.finish().unwrap();
 
@@ -83,8 +85,13 @@ fn write_companies(directory: &Path, companies: &Value) {
 fn store(name: &str) -> (TempDir, Arc<Store>) {
     let directory = TempDir::new().unwrap();
     write_database(directory.path(), name);
+    let store = open(directory.path());
+    (directory, store)
+}
+
+fn open(directory: &Path) -> Arc<Store> {
     write_companies(
-        directory.path(),
+        directory,
         &json!({
             "built": "2026-12-24",
             "companies": [],
@@ -93,9 +100,8 @@ fn store(name: &str) -> (TempDir, Arc<Store>) {
             "prefixes": [],
         }),
     );
-    let paths = ["products.db", "companies.db"].map(|file| directory.path().join(file));
-    let store = Store::open(&paths[0], &paths[1]).unwrap();
-    (directory, store)
+    let paths = ["products.db", "companies.db"].map(|file| directory.join(file));
+    Store::open(&paths[0], &paths[1]).unwrap()
 }
 
 async fn ask(store: &Arc<Store>, request: Request<Body>) -> (u16, String, String) {
@@ -167,6 +173,8 @@ async fn answers_match_their_description() {
             "nutri_score_points": -3,
             "months_after_opening": 12,
             "issuing_country": "Germany",
+            "barcode_type": "ean13",
+            "completeness": 0.5,
             "sources": ["open_facts"],
             "confidence": "medium",
             "month": "2026-12",

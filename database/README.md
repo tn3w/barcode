@@ -15,6 +15,8 @@ For each field, the value that most independent origins (websites, or datasets w
 agree on wins, then the best source for this field (`quality` in `merge.rs`), then the newest month.
 Names agree if they share two distinctive words. The language and website belong to the chosen name.
 Lists such as labels, allergens and nutrients are joined, the best source first.
+`field_sources` notes which source stated which field if there are several, `websites` the number of
+websites if there are several, `first_month` the first month if it is earlier than the newest.
 Image addresses are only kept in the short form of Open Facts, all others would need too much space.
 
 | Confidence | Meaning |
