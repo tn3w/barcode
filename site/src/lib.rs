@@ -1,29 +1,36 @@
 mod answer;
 mod barcode;
 mod failure;
+mod fields;
 mod markdown;
+mod mcp;
 mod pages;
 mod store;
 
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 
+use axum::body::to_bytes;
 use axum::extract::rejection::{JsonRejection, QueryRejection};
-use axum::extract::{DefaultBodyLimit, Path, Query, State};
-use axum::http::HeaderValue;
-use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE};
-use axum::middleware::{from_fn, map_response};
+use axum::extract::{DefaultBodyLimit, Path, Query, Request, State};
+use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE, ETAG, IF_NONE_MATCH};
+use axum::http::{HeaderValue, StatusCode};
+use axum::middleware::{Next, from_fn};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use products::Gtin;
+use rmcp::schemars::{self, JsonSchema};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
 use crate::failure::Failure;
+use crate::fields::Fields;
 use crate::store::Data;
 pub use crate::store::Store;
 
 const CACHE: HeaderValue = HeaderValue::from_static("public, max-age=3600");
+const DESCRIPTION: &str = include_str!("openapi.json");
 const LARGEST_REQUEST: usize = 16 << 10;
 const LARGEST_BATCH: usize = 100;
 const LARGEST_PAGE: usize = 100;
@@ -35,30 +42,61 @@ pub fn router(store: Arc<Store>) -> Router {
     Router::new()
         .route("/", get(pages::home))
         .route("/{barcode}", get(pages::product))
+        .route("/01/{*barcode}", get(pages::digital_link))
         .route("/api/gtin/{barcode}", get(product))
         .route("/api/prefix/{digits}", get(prefix))
         .route("/api/stats", get(statistics))
         .route("/openapi.json", get(description))
-        .layer(map_response(add_cache))
+        .layer(from_fn(add_cache))
         .layer(from_fn(markdown::answer))
         .route("/api/batch", post(batch))
         .layer(DefaultBodyLimit::max(LARGEST_REQUEST))
-        .fallback(async || Failure::missing("unknown_page", "This page does not exist."))
+        .fallback(async || Failure::unknown_page())
+        .route_service("/mcp", mcp::service(store.clone()))
         .with_state(store)
 }
 
-async fn add_cache(mut response: Response) -> Response {
-    if response.status().is_success() {
-        response.headers_mut().insert(CACHE_CONTROL, CACHE);
+async fn add_cache(request: Request, next: Next) -> Result<Response, Failure> {
+    let known = request.headers().get(IF_NONE_MATCH).cloned();
+    let response = next.run(request).await;
+    if !response.status().is_success() {
+        return Ok(response);
     }
-    response
+
+    let (mut parts, body) = response.into_parts();
+    let body = to_bytes(body, usize::MAX)
+        .await
+        .map_err(anyhow::Error::from)?;
+    let mut hasher = DefaultHasher::new();
+    body.hash(&mut hasher);
+    let tag = format!("\"{:016x}\"", hasher.finish());
+
+    let known = known.as_ref().and_then(|tags| tags.to_str().ok());
+    let is_known = known.is_some_and(|tags| tags.contains(&tag));
+    parts.headers.insert(CACHE_CONTROL, CACHE);
+    let tag = HeaderValue::try_from(tag).map_err(anyhow::Error::from)?;
+    parts.headers.insert(ETAG, tag);
+    if is_known {
+        return Ok((StatusCode::NOT_MODIFIED, parts.headers).into_response());
+    }
+    Ok((parts, body).into_response())
 }
 
-async fn product(State(store): State<Arc<Store>>, Path(text): Path<String>) -> Answer {
+async fn product(
+    State(store): State<Arc<Store>>,
+    Path(text): Path<String>,
+    selection: Result<Query<Selection>, QueryRejection>,
+) -> Answer {
+    let Query(selection) = selection.map_err(wrong_query)?;
     let gtin = barcode::parse(&text)?;
+    let fields = Fields::parse(selection.fields.as_deref())?;
     let answer = store.read(move |data| find(data, gtin)).await?;
     let answer = answer.ok_or_else(|| barcode::unknown(gtin))?;
-    Ok(Json(answer.into()))
+    Ok(Json(fields.select(answer)))
+}
+
+fn wrong_query(error: QueryRejection) -> Failure {
+    Failure::invalid("invalid_request", error.body_text())
 }
 
 fn find(data: &Data, gtin: Gtin) -> anyhow::Result<Option<Map<String, Value>>> {
@@ -76,18 +114,28 @@ fn find(data: &Data, gtin: Gtin) -> anyhow::Result<Option<Map<String, Value>>> {
     }))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct Batch {
+    #[schemars(description = "1 to 100 barcodes: EAN, UPC or GTIN")]
     barcodes: Vec<String>,
+    #[schemars(description = "Names of the wanted fields, all if missing")]
+    fields: Option<Vec<String>>,
 }
 
 async fn batch(
     State(store): State<Arc<Store>>,
     request: Result<Json<Batch>, JsonRejection>,
 ) -> Result<Response, Failure> {
-    let Json(Batch { barcodes }) = request
+    let Json(batch) = request
         .map_err(|error| Failure::invalid("invalid_request", error.body_text()))?;
+    let answer = Json(look_up(&store, batch).await?);
+    Ok(([(CACHE_CONTROL, "no-store")], answer).into_response())
+}
+
+async fn look_up(store: &Store, batch: Batch) -> Result<Value, Failure> {
+    let Batch { barcodes, fields } = batch;
+    let fields = Fields::parse(fields.map(|names| names.join(",")).as_deref())?;
     if barcodes.is_empty() || barcodes.len() > LARGEST_BATCH {
         let message = format!("Send 1 to {LARGEST_BATCH} barcodes.");
         return Err(Failure::invalid("invalid_request", message));
@@ -101,15 +149,14 @@ async fn batch(
             };
             Ok(match product {
                 Ok(product) => {
-                    json!({"barcode": text, "product": product})
+                    json!({"barcode": text, "product": fields.select(product)})
                 }
                 Err(failure) => json!({"barcode": text, "failure": failure.json()}),
             })
         });
         results.collect::<anyhow::Result<Vec<Value>>>()
     });
-    let answer = Json(json!({"results": results.await?}));
-    Ok(([(CACHE_CONTROL, "no-store")], answer).into_response())
+    Ok(json!({"results": results.await?}))
 }
 
 #[derive(Deserialize)]
@@ -117,6 +164,13 @@ async fn batch(
 struct Page {
     cursor: Option<String>,
     limit: Option<usize>,
+    fields: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Selection {
+    fields: Option<String>,
 }
 
 async fn prefix(
@@ -124,9 +178,13 @@ async fn prefix(
     Path(digits): Path<String>,
     page: Result<Query<Page>, QueryRejection>,
 ) -> Answer {
-    let Query(page) =
-        page.map_err(|error| Failure::invalid("invalid_request", error.body_text()))?;
-    let limit = page.limit.unwrap_or(LARGEST_PAGE).clamp(1, LARGEST_PAGE);
+    let Query(page) = page.map_err(wrong_query)?;
+    let fields = Fields::parse(page.fields.as_deref())?;
+    let limit = page.limit.unwrap_or(LARGEST_PAGE);
+    if !(1..=LARGEST_PAGE).contains(&limit) {
+        let message = format!("The limit is 1 to {LARGEST_PAGE}.");
+        return Err(Failure::invalid("invalid_request", message));
+    }
     let (mut first, last) = prefix_range(&digits)?;
 
     if let Some(cursor) = page.cursor {
@@ -146,7 +204,7 @@ async fn prefix(
             let next_cursor = last.map(|product| product.gtin.to_string());
             let answers = products
                 .iter()
-                .map(|product| answer::product(product, &data.companies));
+                .map(|product| fields.select(answer::product(product, &data.companies)));
             Ok((answers.collect::<Vec<_>>(), next_cursor))
         })
         .await?;
@@ -183,5 +241,5 @@ async fn statistics(State(store): State<Arc<Store>>) -> Answer {
 
 async fn description() -> Response {
     let json = [(CONTENT_TYPE, "application/json")];
-    (json, include_str!("openapi.json")).into_response()
+    (json, DESCRIPTION).into_response()
 }

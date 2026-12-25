@@ -16,6 +16,9 @@ database.workspace = true
 details = { path = "../details" }
 htmd = "0.8"
 products.workspace = true
+rmcp = { version = "3", default-features = false, features = [
+    "macros", "server", "transport-streamable-http-server",
+] }
 serde.workspace = true
 serde_json = { workspace = true, features = ["preserve_order"] }
 tokio = { version = "1", features = ["macros", "net", "rt", "signal", "sync", "time"] }

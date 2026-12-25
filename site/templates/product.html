@@ -1,11 +1,13 @@
 {% extends "base.html" %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
+<script type="application/ld+json">{{ schema|safe }}</script>
 <h1>{{ title }}</h1>
 <ul>
 {% for (name, value) in rows %}
 <li><b>{{ name }}:</b> {{ value }}</li>
 {% endfor %}
 </ul>
+<p><a href="https://github.com/tn3w/barcode/issues/new?title=Wrong+data+for+{{ gtin }}">Report wrong data</a></p>
 <p>The issuing country is where the barcode was registered, not where the product was made.</p>
 {% endblock %}

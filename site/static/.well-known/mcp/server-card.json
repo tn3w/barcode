@@ -1,0 +1,10 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
+  "name": "dev.tn3w/barcode",
+  "version": "1.0.0",
+  "title": "Barcode lookup",
+  "description": "Products by barcode: name, brand, company, category, ingredients and nutrition",
+  "websiteUrl": "https://barcode.tn3w.dev/",
+  "repository": { "url": "https://github.com/tn3w/barcode", "source": "github" },
+  "remotes": [{ "type": "streamable-http", "url": "https://barcode.tn3w.dev/mcp" }]
+}

@@ -1,6 +1,5 @@
-use axum::Json;
 use axum::http::StatusCode;
-use axum::http::header::CACHE_CONTROL;
+use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE};
 use axum::response::{IntoResponse, Response};
 use serde_json::{Value, json};
 
@@ -28,8 +27,17 @@ impl Failure {
         }
     }
 
+    pub fn unknown_page() -> Self {
+        Self::missing("unknown_page", "This page does not exist.")
+    }
+
     pub fn json(&self) -> Value {
-        json!({"error": self.error, "message": self.message})
+        json!({
+            "title": self.status.canonical_reason(),
+            "status": self.status.as_u16(),
+            "detail": self.message,
+            "error": self.error,
+        })
     }
 }
 
@@ -46,7 +54,10 @@ impl From<anyhow::Error> for Failure {
 
 impl IntoResponse for Failure {
     fn into_response(self) -> Response {
-        let headers = [(CACHE_CONTROL, "no-store")];
-        (self.status, headers, Json(self.json())).into_response()
+        let headers = [
+            (CACHE_CONTROL, "no-store"),
+            (CONTENT_TYPE, "application/problem+json"),
+        ];
+        (self.status, headers, self.json().to_string()).into_response()
     }
 }

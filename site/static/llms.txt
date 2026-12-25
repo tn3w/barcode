@@ -1,0 +1,28 @@
+# barcode.tn3w.dev
+
+> Free API for products by barcode (EAN, UPC, GTIN): 138 million products with name, brand, company,
+> category, ingredients and nutrition. No key, open to every website, 1,000 requests in 10 seconds.
+
+`GET https://barcode.tn3w.dev/api/gtin/3017620422003` answers as JSON. `?fields=name,brand` leaves out the
+rest. Read `confidence` before relying on an answer.
+
+Every page is markdown with `Accept: text/markdown`, such as `https://barcode.tn3w.dev/3017620422003`.
+
+## API
+
+- [OpenAPI](https://barcode.tn3w.dev/openapi.json): every request and the full schema of the answers
+- [Documentation](https://barcode.tn3w.dev/docs): the same for people
+- [MCP server](https://barcode.tn3w.dev/mcp): streamable HTTP, no login, tool `look_up_barcodes`
+- [Instructions for agents](https://barcode.tn3w.dev/.well-known/agent-skills/barcode-lookup/SKILL.md):
+  which request answers which question, and how to read the answer
+- GS1 Digital Link: `https://barcode.tn3w.dev/01/03017620422003` leads to the page of the product
+
+## Data
+
+- [Whole database](https://github.com/tn3w/barcode/releases): one file, with the program that reads it
+- [Sources and licence](https://barcode.tn3w.dev/api/stats): Open Database License, name the sources
+- [Report wrong data](https://github.com/tn3w/barcode/issues)
+
+## Optional
+
+- [Source code](https://github.com/tn3w/barcode)

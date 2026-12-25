@@ -4,12 +4,17 @@
     "title": "Barcode",
     "version": "1.0.0",
     "summary": "What is behind a barcode?",
-    "description": "Products by GTIN (EAN, UPC). Fields without a known value are left out. Name licence and sources when you use the data, see /api/stats.",
+    "description": "Products by GTIN (EAN, UPC). No key. Fields without a known value are left out. Name licence and sources when you use the data, see /api/stats. 1,000 requests in 10 seconds are allowed for each address, above that the answer is 429 with Retry-After. Answers have an ETag: send it as If-None-Match and get 304 if nothing changed. The whole database is a file at https://github.com/tn3w/barcode/releases. Wrong data: https://github.com/tn3w/barcode/issues",
     "license": {
       "name": "Open Database License 1.0",
       "url": "https://opendatacommons.org/licenses/odbl/1-0/"
     }
   },
+  "servers": [
+    {
+      "url": "https://barcode.tn3w.dev"
+    }
+  ],
   "paths": {
     "/api/gtin/{barcode}": {
       "get": {
@@ -20,12 +25,24 @@
             "name": "barcode",
             "in": "path",
             "required": true,
-            "description": "GTIN-8, UPC-A, EAN-13 or GTIN-14",
+            "description": "GTIN-8, UPC-A, UPC-E, EAN-13 or GTIN-14, also with spaces or hyphens",
             "schema": {
               "type": "string",
-              "pattern": "^([0-9]{8}|[0-9]{12,14})$",
+              "pattern": "^[ -]*([0-9][ -]*){8}(([0-9][ -]*){4,6})?$",
               "examples": [
                 "4006381333931"
+              ]
+            }
+          },
+          {
+            "name": "fields",
+            "in": "query",
+            "required": false,
+            "description": "Names of the wanted fields, separated by commas. gtin is always there.",
+            "schema": {
+              "type": "string",
+              "examples": [
+                "name,brand"
               ]
             }
           }
@@ -44,7 +61,7 @@
           "400": {
             "description": "The request is wrong, for example the length or check digit of the barcode",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Failure"
                 }
@@ -54,7 +71,7 @@
           "404": {
             "description": "The product is unknown, or it is a book: those are at https://shlf.bid",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Failure"
                 }
@@ -92,7 +109,7 @@
           "400": {
             "description": "The request is wrong, for example the length or check digit of the barcode",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Failure"
                 }
@@ -140,6 +157,18 @@
               "maximum": 100,
               "default": 100
             }
+          },
+          {
+            "name": "fields",
+            "in": "query",
+            "required": false,
+            "description": "Names of the wanted fields, separated by commas. gtin is always there.",
+            "schema": {
+              "type": "string",
+              "examples": [
+                "name,brand"
+              ]
+            }
           }
         ],
         "responses": {
@@ -156,7 +185,7 @@
           "400": {
             "description": "The request is wrong, for example the length or check digit of the barcode",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Failure"
                 }
@@ -166,7 +195,7 @@
           "404": {
             "description": "The product is unknown, or it is a book: those are at https://shlf.bid",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Failure"
                 }
@@ -871,12 +900,9 @@
           }
         },
         "required": [
-          "gtin",
-          "barcode_type",
-          "completeness",
-          "sources",
-          "confidence"
-        ]
+          "gtin"
+        ],
+        "description": "Every known field, or only the wanted ones. gtin is always there."
       },
       "Company": {
         "type": "object",
@@ -1167,6 +1193,18 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
+          "title": {
+            "type": "string",
+            "description": "The status in words"
+          },
+          "status": {
+            "type": "integer",
+            "description": "The HTTP status"
+          },
+          "detail": {
+            "type": "string",
+            "description": "What went wrong, for people"
+          },
           "error": {
             "type": "string",
             "description": "What went wrong, for programs",
@@ -1182,16 +1220,15 @@
               "book",
               "internal_error"
             ]
-          },
-          "message": {
-            "type": "string",
-            "description": "The same for people"
           }
         },
         "required": [
-          "error",
-          "message"
-        ]
+          "title",
+          "status",
+          "detail",
+          "error"
+        ],
+        "description": "Problem details, RFC 9457"
       },
       "BatchRequest": {
         "type": "object",
@@ -1201,6 +1238,13 @@
             "type": "array",
             "minItems": 1,
             "maxItems": 100,
+            "items": {
+              "type": "string"
+            }
+          },
+          "fields": {
+            "type": "array",
+            "description": "Names of the wanted fields, all if missing",
             "items": {
               "type": "string"
             }

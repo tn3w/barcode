@@ -8,7 +8,7 @@ use axum::http::header::CACHE_CONTROL;
 use axum::response::{Html, IntoResponse, Redirect, Response};
 use database::Metadata;
 use serde::Deserialize;
-use serde_json::Value;
+use serde_json::{Map, Value, json};
 
 use crate::failure::Failure;
 use crate::{Store, answer, barcode};
@@ -24,7 +24,9 @@ struct Home {
 #[derive(Template)]
 #[template(path = "product.html")]
 struct Product {
+    gtin: String,
     title: String,
+    schema: String,
     rows: Vec<(String, String)>,
 }
 
@@ -72,7 +74,17 @@ pub async fn product(
     State(store): State<Arc<Store>>,
     Path(text): Path<String>,
 ) -> Response {
+    if text.contains(char::is_alphabetic) {
+        return failure_page(Failure::unknown_page());
+    }
     page(render_product(&store, &text).await)
+}
+
+pub async fn digital_link(Path(parts): Path<String>) -> Response {
+    match barcode::parse(parts.split('/').next().unwrap_or_default()) {
+        Ok(gtin) => Redirect::permanent(&format!("/{gtin}")).into_response(),
+        Err(failure) => failure_page(failure),
+    }
 }
 
 async fn render_product(store: &Store, text: &str) -> Result<String, Failure> {
@@ -82,6 +94,8 @@ async fn render_product(store: &Store, text: &str) -> Result<String, Failure> {
 
     let title = answer.get("name").and_then(Value::as_str);
     let page = Product {
+        gtin: gtin.to_string(),
+        schema: schema(&answer).to_string().replace('<', "\\u003c"),
         title: title.map_or_else(|| gtin.to_string(), str::to_owned),
         rows: answer
             .into_iter()
@@ -89,6 +103,31 @@ async fn render_product(store: &Store, text: &str) -> Result<String, Failure> {
             .collect(),
     };
     Ok(page.render().context("page is not renderable")?)
+}
+
+fn schema(answer: &Map<String, Value>) -> Value {
+    let mut product = json!({"@context": "https://schema.org", "@type": "Product"});
+    for (name, field) in [
+        ("gtin", "gtin"),
+        ("name", "name"),
+        ("description", "generic_name"),
+        ("category", "category"),
+        ("image", "image_url"),
+        ("model", "model"),
+        ("color", "color"),
+        ("material", "material"),
+        ("size", "size"),
+    ] {
+        if let Some(value) = answer.get(field) {
+            product[name] = value.clone();
+        }
+    }
+    for (name, kind) in [("brand", "Brand"), ("manufacturer", "Organization")] {
+        if let Some(value) = answer.get(name) {
+            product[name] = json!({"@type": kind, "name": value});
+        }
+    }
+    product
 }
 
 fn plain_text(value: &Value) -> String {

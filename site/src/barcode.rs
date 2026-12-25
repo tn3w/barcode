@@ -5,11 +5,12 @@ use crate::failure::Failure;
 const LENGTHS: [usize; 4] = [8, 12, 13, 14];
 
 pub fn parse(text: &str) -> Result<Gtin, Failure> {
-    let digits = text.trim();
+    let digits = text.replace([' ', '-'], "");
+    let digits = digits.as_str();
     if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
         return Err(Failure::invalid(
             "invalid_characters",
-            "A barcode has only digits.",
+            "A barcode has only digits, spaces and hyphens.",
         ));
     }
     if !LENGTHS.contains(&digits.len()) {

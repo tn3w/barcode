@@ -200,11 +200,12 @@ async fn food_is_read_out_of_texts() {
     let directory = TempDir::new().unwrap();
     let mut stated = fact(PEN, "Vegane Haferkekse Bio");
     stated.fields.insert(Field::FirstMonth, "2019-03".into());
+    stated.fields.insert(Field::Allergens, "en:soybeans".into());
     let mut second = fact(PEN, "Vegane Haferkekse Bio");
     second.source = Source::FoodDataCentral;
     second.fields = BTreeMap::from([
         (Field::Quantity, "2 x 150 g".into()),
-        (Field::Ingredients, "wheat flour, milk".into()),
+        (Field::Ingredients, "wheat flour, sugar".into()),
     ]);
     write_facts(directory.path(), &[stated, second]);
     let store = open(directory.path());
@@ -235,6 +236,13 @@ async fn failures_are_explained_and_not_cached() {
         ("/api/gtin/9780306406157", 404, "book"),
         ("/api/prefix/400638", 400, "invalid_prefix"),
         ("/api/prefix/4006381?limit=x", 400, "invalid_request"),
+        ("/api/prefix/4006381?limit=0", 400, "invalid_request"),
+        ("/api/prefix/4006381?limit=101", 400, "invalid_request"),
+        (
+            "/api/gtin/4006381333931?fields=colour",
+            400,
+            "invalid_request",
+        ),
         ("/api/prefix/4006381?cursor=96385074", 400, "invalid_cursor"),
         ("/api/other", 404, "unknown_page"),
     ] {
@@ -289,6 +297,94 @@ async fn prefix_has_pages() {
     let second = assert_described("ProductPage", &body);
     assert_eq!(second["products"][0]["gtin"], "4006381333955");
     assert_eq!(second.get("next_cursor"), None);
+}
+
+#[tokio::test]
+async fn answers_have_only_the_wanted_fields() {
+    let (_directory, store) = store("Stift");
+    let wanted = json!({"gtin": PEN, "name": "Stift", "countries": ["DE", "AT"]});
+    let path = "/api/gtin/4006381-333931?fields=name,countries";
+    let (_, _, body) = get(&store, path).await;
+    assert_eq!(assert_described("Product", &body), wanted);
+
+    let path = "/api/prefix/4006381?limit=1&fields=name,countries";
+    let (_, _, body) = get(&store, path).await;
+    assert_eq!(
+        assert_described("ProductPage", &body)["products"][0],
+        wanted
+    );
+}
+
+#[tokio::test]
+async fn unchanged_answers_are_not_sent_again() {
+    let (_directory, store) = store("Stift");
+    let path = format!("/api/gtin/{PEN}");
+    let ask = async |tag: &str| {
+        let request = Request::get(&path).header("if-none-match", tag);
+        let request = request.body(Body::empty()).unwrap();
+        router(store.clone()).oneshot(request).await.unwrap()
+    };
+    let first = ask("other").await;
+    assert_eq!(first.status(), 200);
+
+    let tag = first.headers()["etag"].to_str().unwrap();
+    let second = ask(&format!("W/{tag}")).await;
+    assert_eq!(second.status(), 304);
+    assert_eq!(second.headers()["etag"], tag);
+}
+
+#[tokio::test]
+async fn digital_links_lead_to_the_product() {
+    let (_directory, store) = store("Stift");
+    let request = Request::get("/01/04006381333931/10/ABC?17=271231");
+    let request = request.body(Body::empty()).unwrap();
+    let response = router(store.clone()).oneshot(request).await.unwrap();
+    assert_eq!(response.status(), 308);
+    assert_eq!(response.headers()["location"], format!("/{PEN}"));
+
+    for page in ["/robots.txt", "/docs"] {
+        assert_eq!(get(&store, page).await.0, 404);
+    }
+}
+
+#[tokio::test]
+async fn names_only_sources_of_existing_fields() {
+    let directory = TempDir::new().unwrap();
+    let mut other = fact(PEN, "Stift");
+    other.source = Source::Crawler;
+    other.fields = BTreeMap::from([(Field::Depth, "71,0000".into())]);
+    write_facts(directory.path(), &[fact(PEN, "Stift"), other]);
+
+    let store = open(directory.path());
+    let (_, _, body) = get(&store, &format!("/api/gtin/{PEN}")).await;
+    let product = assert_described("Product", &body);
+    assert_eq!(product.get("depth_millimeters"), None);
+    assert_eq!(product.get("field_sources"), None);
+}
+
+#[tokio::test]
+async fn tools_look_up_barcodes() {
+    let (_directory, store) = store("Stift");
+    let call = json!({
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": {
+            "name": "look_up_barcodes",
+            "arguments": {"barcodes": [PEN], "fields": ["name"]},
+        },
+    });
+    let request = Request::post("/mcp")
+        .header("host", "localhost")
+        .header("content-type", "application/json")
+        .header("accept", "application/json, text/event-stream")
+        .body(Body::from(call.to_string()))
+        .unwrap();
+    let response = router(store).oneshot(request).await.unwrap();
+    let body = to_bytes(response.into_body(), 1 << 20).await.unwrap();
+    let answer: Value = serde_json::from_slice(&body).unwrap();
+    let results = &answer["result"]["structuredContent"]["results"];
+    assert_eq!(results[0]["product"], json!({"gtin": PEN, "name": "Stift"}));
 }
 
 #[tokio::test]

@@ -1,13 +1,15 @@
 use companies::{Companies, MatchedBy};
 use database::{Metadata, Product};
 use details::Texts;
-use products::{Field, Gtin, LABELS, Source, issuing_country};
+use products::{Field, Gtin, LABELS, Source, contradicts_allergens, issuing_country};
 use serde_json::{Map, Value, json};
 
-const GRAMS: [(&str, f64); 6] = [
+const GRAMS: [(&str, f64); 8] = [
     ("mg", 0.001),
     ("kg", 1000.0),
+    ("kgs", 1000.0),
     ("lb", 453.59237),
+    ("lbs", 453.59237),
     ("oz", 28.349523125),
     ("gm", 1.0),
     ("g", 1.0),
@@ -57,6 +59,13 @@ pub fn product(product: &Product, companies: &Companies) -> Map<String, Value> {
     for (field, text) in &product.fields {
         if let Some(value) = field_value(product.gtin, *field, text) {
             answer.insert(field_name(*field).into(), value);
+        }
+    }
+
+    if let Some(sources) = answer.remove("field_sources") {
+        let sources = existing_fields(sources, &answer);
+        if sources.as_object().is_some_and(|sources| sources.len() > 1) {
+            answer.insert("field_sources".into(), sources);
         }
     }
 
@@ -124,6 +133,12 @@ fn derive(product: &Product) -> Value {
         .allergens
         .retain(|allergen| !has(Field::Allergens, allergen));
 
+    let stated = text(Field::Allergens).unwrap_or_default();
+    let allergens = format!("{stated} {}", details.allergens.join(" "));
+    details
+        .labels
+        .retain(|label| !contradicts_allergens(label, &allergens));
+
     let labels: Vec<Value> = details.labels.iter().copied().map(label).collect();
     let mut answer = json!(details);
     if !labels.is_empty() {
@@ -161,6 +176,21 @@ fn field_sources(text: &str) -> Value {
         Some(fields.map(field_name).collect())
     };
     pairs(text, read)
+}
+
+fn existing_fields(mut sources: Value, answer: &Map<String, Value>) -> Value {
+    if let Some(sources) = sources.as_object_mut() {
+        sources.retain(|_, fields| {
+            let fields = fields.as_array_mut();
+            fields.is_some_and(|fields| {
+                fields.retain(|field| {
+                    field.as_str().is_some_and(|name| answer.contains_key(name))
+                });
+                !fields.is_empty()
+            })
+        });
+    }
+    sources
 }
 
 fn field_name(field: Field) -> &'static str {

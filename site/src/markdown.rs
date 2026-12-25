@@ -34,7 +34,7 @@ pub async fn answer(request: Request, next: Next) -> Result<Response, Failure> {
 }
 
 fn from_html(page: &str) -> anyhow::Result<String> {
-    let skipped = vec!["head", "form"];
+    let skipped = vec!["head", "form", "script"];
     let converter = HtmlToMarkdown::builder().skip_tags(skipped).build();
     let markdown = converter.convert(page)?;
     Ok(markdown.replace("](/", &format!("]({SITE}/")))

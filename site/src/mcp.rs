@@ -1,0 +1,71 @@
+use std::sync::Arc;
+
+use rmcp::handler::server::wrapper::Parameters;
+use rmcp::model::{
+    CallToolResult, ContentBlock, Implementation, ServerCapabilities, ServerConfig,
+};
+use rmcp::transport::streamable_http_server::session::never::NeverSessionManager;
+use rmcp::transport::streamable_http_server::{
+    StreamableHttpServerConfig, StreamableHttpService,
+};
+use rmcp::{ServerHandler, tool, tool_handler, tool_router};
+
+use crate::{Batch, Store, look_up};
+
+const INSTRUCTIONS: &str = "Products by barcode (EAN, UPC, GTIN): name, brand, company, \
+    category, ingredients, nutrition. Read `confidence` before relying on an answer. \
+    `derived` holds values read out of texts, not stated by a source. Never rely on \
+    allergens for a decision about health.";
+
+#[derive(Clone)]
+pub struct Tools {
+    store: Arc<Store>,
+}
+
+pub fn service(store: Arc<Store>) -> StreamableHttpService<Tools, NeverSessionManager> {
+    let config = StreamableHttpServerConfig::default()
+        .with_legacy_session_mode(false)
+        .with_json_response(true)
+        .disable_allowed_hosts();
+    let tools = Tools { store };
+    StreamableHttpService::new(
+        move || Ok(tools.clone()),
+        NeverSessionManager::default().into(),
+        config,
+    )
+}
+
+#[tool_router]
+impl Tools {
+    #[tool(
+        description = "Look up the products behind 1 to 100 barcodes",
+        annotations(
+            title = "Look up barcodes",
+            read_only_hint = true,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        )
+    )]
+    async fn look_up_barcodes(
+        &self,
+        Parameters(batch): Parameters<Batch>,
+    ) -> CallToolResult {
+        match look_up(&self.store, batch).await {
+            Ok(answer) => CallToolResult::structured(answer),
+            Err(failure) => {
+                CallToolResult::error(vec![ContentBlock::text(failure.message)])
+            }
+        }
+    }
+}
+
+#[tool_handler]
+impl ServerHandler for Tools {
+    fn get_info(&self) -> ServerConfig {
+        let tools = ServerCapabilities::builder().enable_tools().build();
+        ServerConfig::new(tools)
+            .with_server_info(Implementation::new("barcode.tn3w.dev", "1.0.0"))
+            .with_instructions(INSTRUCTIONS)
+    }
+}
