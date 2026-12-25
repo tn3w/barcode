@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["companies", "crawler", "database", "details", "products", "site", "sources"]
+members = ["companies", "crawler", "database", "details", "products", "search", "site", "sources"]
 
 [workspace.package]
 version = "0.1.0"
@@ -13,6 +13,7 @@ anyhow = "1"
 companies = { path = "companies" }
 database = { path = "database" }
 products = { path = "products" }
+search = { path = "search" }
 sources = { path = "sources" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

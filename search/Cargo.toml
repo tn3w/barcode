@@ -1,0 +1,20 @@
+[package]
+name = "search"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+database.workspace = true
+deunicode = "1"
+products.workspace = true
+rayon = "1"
+
+[dev-dependencies]
+tempfile = "3"
+zstd.workspace = true
+
+[lints]
+workspace = true

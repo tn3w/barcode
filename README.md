@@ -10,6 +10,7 @@ What is behind a barcode? An open database of products by GTIN (EAN, UPC), built
 | `database` | Merges facts into one small file and reads it |
 | `details` | Reads a category, measures, labels and allergens out of texts, see its [README](details/README.md) |
 | `companies` | Finds the company behind a product, see its [README](companies/README.md) |
+| `search` | Finds products by words: which blocks of the database have a word |
 | `site` | API and page |
 
 Every source writes facts to `<directory>/<shard>/<name>.ndjson.zst`. `database` merges the 64

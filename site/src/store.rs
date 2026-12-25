@@ -6,28 +6,37 @@ use std::time::Duration;
 use anyhow::{Context, Result, anyhow};
 use companies::Companies;
 use database::Database;
+use search::Index;
+use serde_json::{Map, Value};
 use tokio::sync::Semaphore;
 use tokio::task::spawn_blocking;
-use tokio::time::sleep;
+use tokio::time::{sleep, timeout};
+
+use crate::answer;
+use crate::failure::Failure;
 
 const CHECK_INTERVAL: Duration = Duration::from_secs(20);
 const LOOKUPS_AT_ONCE: usize = 4;
+const SEARCHES_AT_ONCE: usize = 2;
+const LONGEST_WAIT: Duration = Duration::from_secs(5);
 
 pub struct Store {
-    paths: [PathBuf; 2],
+    paths: [PathBuf; 3],
     current: RwLock<Current>,
     lookups: Semaphore,
+    searches: Semaphore,
 }
 
 pub struct Data {
     pub database: Database,
     pub companies: Companies,
+    pub search: Index,
 }
 
 #[derive(Clone)]
 struct Current {
     data: Arc<Data>,
-    versions: [Version; 2],
+    versions: [Version; 3],
 }
 
 #[derive(Clone, PartialEq)]
@@ -38,12 +47,13 @@ struct Version {
 }
 
 impl Store {
-    pub fn open(database: &Path, companies: &Path) -> Result<Arc<Self>> {
-        let paths = [database, companies].map(Path::to_owned);
+    pub fn open(paths: [&Path; 3]) -> Result<Arc<Self>> {
+        let paths = paths.map(Path::to_owned);
         Ok(Arc::new(Self {
             current: RwLock::new(Current::open(&paths)?),
             paths,
             lookups: Semaphore::new(LOOKUPS_AT_ONCE),
+            searches: Semaphore::new(SEARCHES_AT_ONCE),
         }))
     }
 
@@ -54,6 +64,27 @@ impl Store {
         let _permit = self.lookups.acquire().await?;
         let data = self.current().data;
         spawn_blocking(move || question(&data)).await?
+    }
+
+    pub async fn search(
+        &self,
+        words: String,
+        limit: usize,
+    ) -> Result<Vec<Map<String, Value>>, Failure> {
+        let permit = timeout(LONGEST_WAIT, self.searches.acquire()).await;
+        let _permit = permit
+            .map_err(|_| Failure::busy())?
+            .map_err(anyhow::Error::from)?;
+        let data = self.current().data;
+        let search = move || {
+            let products = data.search.find(&data.database, &words, limit)?;
+            let answers = products
+                .iter()
+                .map(|product| answer::product(product, &data.companies));
+            anyhow::Ok(answers.collect())
+        };
+        let answers = spawn_blocking(search).await.map_err(anyhow::Error::from)?;
+        Ok(answers?)
     }
 
     pub async fn follow_files(self: Arc<Self>) {
@@ -85,13 +116,15 @@ impl Store {
 }
 
 impl Current {
-    fn open(paths: &[PathBuf; 2]) -> Result<Self> {
+    fn open(paths: &[PathBuf; 3]) -> Result<Self> {
         let versions = versions(paths)?;
-        let [database, companies] = paths;
+        let [database, companies, search] = paths;
+        let database = Database::open(database).context("database is not readable")?;
         let data = Data {
-            database: Database::open(database).context("database is not readable")?,
+            search: Index::open(search, &database).context("index is not readable")?,
             companies: Companies::open(companies)
                 .context("companies are not readable")?,
+            database,
         };
         Ok(Self {
             data: Arc::new(data),
@@ -100,8 +133,12 @@ impl Current {
     }
 }
 
-fn versions([database, companies]: &[PathBuf; 2]) -> Result<[Version; 2]> {
-    Ok([Version::of(database)?, Version::of(companies)?])
+fn versions([database, companies, search]: &[PathBuf; 3]) -> Result<[Version; 3]> {
+    Ok([
+        Version::of(database)?,
+        Version::of(companies)?,
+        Version::of(search)?,
+    ])
 }
 
 impl Version {

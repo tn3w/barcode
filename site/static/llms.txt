@@ -6,13 +6,16 @@
 `GET https://barcode.tn3w.dev/api/gtin/3017620422003` answers as JSON. `?fields=name,brand` leaves out the
 rest. Read `confidence` before relying on an answer.
 
+`GET https://barcode.tn3w.dev/api/search?q=red+bull+250+ml` finds products by words of their name and brand.
+
 Every page is markdown with `Accept: text/markdown`, such as `https://barcode.tn3w.dev/3017620422003`.
 
 ## API
 
 - [OpenAPI](https://barcode.tn3w.dev/openapi.json): every request and the full schema of the answers
 - [Documentation](https://barcode.tn3w.dev/docs): the same for people
-- [MCP server](https://barcode.tn3w.dev/mcp): streamable HTTP, no login, tool `look_up_barcodes`
+- [MCP server](https://barcode.tn3w.dev/mcp): streamable HTTP, no login, tools `look_up_barcodes` and
+  `search_products`
 - [Instructions for agents](https://barcode.tn3w.dev/.well-known/agent-skills/barcode-lookup/SKILL.md):
   which request answers which question, and how to read the answer
 - GS1 Digital Link: `https://barcode.tn3w.dev/01/03017620422003` leads to the page of the product

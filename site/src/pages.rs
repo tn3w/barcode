@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use anyhow::Context;
 use askama::Template;
+use axum::extract::rejection::QueryRejection;
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::http::header::CACHE_CONTROL;
@@ -11,7 +12,7 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
 use crate::failure::Failure;
-use crate::{Store, answer, barcode};
+use crate::{Search, Store, answer, barcode, find_words, wrong_query};
 
 #[derive(Template)]
 #[template(path = "home.html")]
@@ -28,6 +29,12 @@ struct Product {
     title: String,
     schema: String,
     rows: Vec<(String, String)>,
+}
+
+#[derive(Template)]
+#[template(path = "search.html")]
+struct SearchPage {
+    products: Vec<[String; 3]>,
 }
 
 #[derive(Template)]
@@ -68,6 +75,39 @@ pub async fn home(
         .await;
     let html = metadata.and_then(|metadata| Ok(Home::from(metadata).render()?));
     page(html.map_err(Failure::from))
+}
+
+pub async fn search(
+    State(store): State<Arc<Store>>,
+    search: Result<Query<Search>, QueryRejection>,
+) -> Response {
+    let search = match search {
+        Ok(Query(search)) => search,
+        Err(rejection) => return page(Err(wrong_query(rejection))),
+    };
+    if let Ok(gtin) = barcode::parse(&search.q) {
+        return Redirect::to(&format!("/{gtin}")).into_response();
+    }
+    page(render_search(&store, search.q).await)
+}
+
+async fn render_search(store: &Store, q: String) -> Result<String, Failure> {
+    let search = Search {
+        q,
+        limit: None,
+        fields: None,
+    };
+    let answer = find_words(store, search).await?;
+    let products = answer["products"].as_array().into_iter().flatten();
+    let page = SearchPage {
+        products: products
+            .map(|product| {
+                ["gtin", "name", "brand"]
+                    .map(|field| product.get(field).map(plain_text).unwrap_or_default())
+            })
+            .collect(),
+    };
+    Ok(page.render().context("page is not renderable")?)
 }
 
 pub async fn product(

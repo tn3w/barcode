@@ -1,16 +1,18 @@
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use axum::body::{Body, to_bytes};
 use axum::http::Request;
+use database::Database;
 use products::{Fact, Field, Gtin, LABELS, ShardWriter, Source};
 use serde_json::{Value, json};
 use site::{Store, router};
 use tempfile::TempDir;
 use tower::ServiceExt;
 
+const FILES: [&str; 3] = ["products.db", "companies.db", "search.db"];
 const PEN: &str = "4006381333931";
 const PENS: [&str; 3] = [PEN, "4006381333948", "4006381333955"];
 
@@ -74,6 +76,9 @@ fn write_facts(directory: &Path, products: &[Fact]) {
     }
     let new = directory.join("new.db");
     database::build(&merged, &new).unwrap();
+    let new_index = directory.join("new-search.db");
+    search::build(&Database::open(&new).unwrap(), &new_index).unwrap();
+    fs::rename(new_index, directory.join("search.db")).unwrap();
     fs::rename(new, directory.join("products.db")).unwrap();
 }
 
@@ -100,8 +105,8 @@ fn open(directory: &Path) -> Arc<Store> {
             "prefixes": [],
         }),
     );
-    let paths = ["products.db", "companies.db"].map(|file| directory.join(file));
-    Store::open(&paths[0], &paths[1]).unwrap()
+    let paths = FILES.map(|file| directory.join(file));
+    Store::open(paths.each_ref().map(PathBuf::as_path)).unwrap()
 }
 
 async fn ask(store: &Arc<Store>, request: Request<Body>) -> (u16, String, String) {
@@ -244,6 +249,9 @@ async fn failures_are_explained_and_not_cached() {
             "invalid_request",
         ),
         ("/api/prefix/4006381?cursor=96385074", 400, "invalid_cursor"),
+        ("/api/search", 400, "invalid_request"),
+        ("/api/search?q=%20-", 400, "invalid_request"),
+        ("/api/search?q=stift&limit=0", 400, "invalid_request"),
         ("/api/other", 404, "unknown_page"),
     ] {
         let (status, cache, body) = get(&store, path).await;
@@ -385,6 +393,26 @@ async fn tools_look_up_barcodes() {
     let answer: Value = serde_json::from_slice(&body).unwrap();
     let results = &answer["result"]["structuredContent"]["results"];
     assert_eq!(results[0]["product"], json!({"gtin": PEN, "name": "Stift"}));
+}
+
+#[tokio::test]
+async fn finds_products_by_words() {
+    let (_directory, store) = store("Grüner Stift");
+    let path = "/api/search?q=GRUNER+stift&limit=2&fields=name";
+    let (_, cache, body) = get(&store, path).await;
+    let answer = assert_described("SearchAnswer", &body);
+    assert_eq!(cache, "public, max-age=3600");
+    assert_eq!(answer["products"].as_array().unwrap().len(), 2);
+    assert_eq!(answer["products"][0]["name"], "Grüner Stift");
+
+    let (_, _, body) = get(&store, "/api/search?q=roter+stift").await;
+    assert_eq!(
+        assert_described("SearchAnswer", &body)["products"],
+        json!([])
+    );
+
+    let (_, _, page) = get(&store, "/search?q=stift").await;
+    assert!(page.contains(&format!("<a href=\"/{PEN}\">Grüner Stift</a>")));
 }
 
 #[tokio::test]

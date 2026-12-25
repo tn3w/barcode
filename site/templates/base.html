@@ -7,8 +7,8 @@
 </head>
 <body>
 {% block content %}{% endblock %}
-<form action="/">
-<input name="barcode" inputmode="numeric" aria-label="Barcode" required>
+<form action="/search">
+<input name="q" aria-label="Barcode or name" placeholder="Barcode or name" required>
 <button>Look up</button>
 </form>
 <p><a href="/">Start</a> · <a href="/api/stats">Sources</a> ·

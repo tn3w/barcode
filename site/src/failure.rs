@@ -27,6 +27,14 @@ impl Failure {
         }
     }
 
+    pub fn busy() -> Self {
+        Self {
+            status: StatusCode::SERVICE_UNAVAILABLE,
+            error: "busy",
+            message: "Too many searches at once, try again in a few seconds.".into(),
+        }
+    }
+
     pub fn unknown_page() -> Self {
         Self::missing("unknown_page", "This page does not exist.")
     }

@@ -1,5 +1,5 @@
 use anyhow::{Context, Result, ensure};
-use products::{Gtin, Source};
+use products::{Field, Gtin, Source};
 
 use crate::{Confidence, Metadata, Product};
 
@@ -105,6 +105,14 @@ impl<'a> Block<'a> {
         })
     }
 
+    pub fn texts(&self, position: usize) -> Texts<'_> {
+        Texts {
+            sources: self.source_bits[position].count_ones() as usize,
+            block: self,
+            position,
+        }
+    }
+
     pub fn product(&self, position: usize) -> Result<Product> {
         let text = |column: &[&str]| {
             let text = column.get(position).filter(|text| !text.is_empty());
@@ -133,6 +141,22 @@ impl<'a> Block<'a> {
                 .filter_map(|(field, column)| Some((*field, text(column)?)))
                 .collect(),
         })
+    }
+}
+
+pub struct Texts<'a> {
+    pub sources: usize,
+    block: &'a Block<'a>,
+    position: usize,
+}
+
+impl Texts<'_> {
+    pub fn get(&self, field: Field) -> &str {
+        let fields = &self.block.metadata.fields;
+        let column = fields.iter().position(|other| *other == field);
+        let column = column.map(|column| &self.block.fields[column]);
+        let text = column.and_then(|column| column.get(self.position));
+        text.copied().unwrap_or_default()
     }
 }
 

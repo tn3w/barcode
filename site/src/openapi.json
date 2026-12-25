@@ -81,6 +81,84 @@
         }
       }
     },
+    "/api/search": {
+      "get": {
+        "operationId": "searchProducts",
+        "summary": "Products by words",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "description": "Words of the name or brand, all must occur. Case and accents do not matter.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "examples": [
+                "red bull 250 ml"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Number of products. There are no further pages: add a word to find others.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "fields",
+            "in": "query",
+            "required": false,
+            "description": "Names of the wanted fields, separated by commas. gtin is always there.",
+            "schema": {
+              "type": "string",
+              "examples": [
+                "name,brand"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Short matching names known to many sources come first. With very common words not every product is compared",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchAnswer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too many searches at once",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/batch": {
       "post": {
         "operationId": "getProducts",
@@ -1218,6 +1296,7 @@
               "unknown_product",
               "unknown_page",
               "book",
+              "busy",
               "internal_error"
             ]
           }
@@ -1401,6 +1480,27 @@
           "license",
           "attribution",
           "sources"
+        ]
+      },
+      "SearchAnswer": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "q": {
+            "type": "string",
+            "description": "The words as asked"
+          },
+          "products": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/Product"
+            }
+          }
+        },
+        "required": [
+          "q",
+          "products"
         ]
       }
     }

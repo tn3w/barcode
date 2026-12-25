@@ -34,6 +34,8 @@ const DESCRIPTION: &str = include_str!("openapi.json");
 const LARGEST_REQUEST: usize = 16 << 10;
 const LARGEST_BATCH: usize = 100;
 const LARGEST_PAGE: usize = 100;
+const RESULTS: usize = 20;
+const LONGEST_QUESTION: usize = 200;
 const PREFIX_LENGTHS: std::ops::RangeInclusive<usize> = 7..=13;
 
 type Answer = Result<Json<Value>, Failure>;
@@ -45,7 +47,9 @@ pub fn router(store: Arc<Store>) -> Router {
         .route("/01/{*barcode}", get(pages::digital_link))
         .route("/api/gtin/{barcode}", get(product))
         .route("/api/prefix/{digits}", get(prefix))
+        .route("/api/search", get(search))
         .route("/api/stats", get(statistics))
+        .route("/search", get(pages::search))
         .route("/openapi.json", get(description))
         .layer(from_fn(add_cache))
         .layer(from_fn(markdown::answer))
@@ -172,6 +176,45 @@ struct Selection {
     fields: Option<String>,
 }
 
+#[derive(Deserialize, JsonSchema)]
+struct Search {
+    #[schemars(description = "Words of the name or brand, all must occur")]
+    q: String,
+    #[schemars(description = "1 to 100 products, 20 if missing")]
+    limit: Option<usize>,
+    #[schemars(description = "Names of the wanted fields, separated by commas")]
+    fields: Option<String>,
+}
+
+async fn search(
+    State(store): State<Arc<Store>>,
+    search: Result<Query<Search>, QueryRejection>,
+) -> Answer {
+    let Query(search) = search.map_err(wrong_query)?;
+    Ok(Json(find_words(&store, search).await?))
+}
+
+async fn find_words(store: &Store, search: Search) -> Result<Value, Failure> {
+    let fields = Fields::parse(search.fields.as_deref())?;
+    let limit = read_limit(search.limit.unwrap_or(RESULTS))?;
+    let question = search.q;
+    if question.len() > LONGEST_QUESTION || ::search::words(&question).is_empty() {
+        let message = "Send at least one word and at most 200 letters as q.";
+        return Err(Failure::invalid("invalid_request", message));
+    }
+    let answers = store.search(question.clone(), limit).await?;
+    let products = answers.into_iter().map(|answer| fields.select(answer));
+    Ok(json!({"q": question, "products": products.collect::<Vec<_>>()}))
+}
+
+fn read_limit(limit: usize) -> Result<usize, Failure> {
+    if !(1..=LARGEST_PAGE).contains(&limit) {
+        let message = format!("The limit is 1 to {LARGEST_PAGE}.");
+        return Err(Failure::invalid("invalid_request", message));
+    }
+    Ok(limit)
+}
+
 async fn prefix(
     State(store): State<Arc<Store>>,
     Path(digits): Path<String>,
@@ -179,11 +222,7 @@ async fn prefix(
 ) -> Answer {
     let Query(page) = page.map_err(wrong_query)?;
     let fields = Fields::parse(page.fields.as_deref())?;
-    let limit = page.limit.unwrap_or(LARGEST_PAGE);
-    if !(1..=LARGEST_PAGE).contains(&limit) {
-        let message = format!("The limit is 1 to {LARGEST_PAGE}.");
-        return Err(Failure::invalid("invalid_request", message));
-    }
+    let limit = read_limit(page.limit.unwrap_or(LARGEST_PAGE))?;
     let (mut first, last) = prefix_range(&digits)?;
 
     if let Some(cursor) = page.cursor {

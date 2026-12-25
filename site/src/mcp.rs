@@ -9,8 +9,10 @@ use rmcp::transport::streamable_http_server::{
     StreamableHttpServerConfig, StreamableHttpService,
 };
 use rmcp::{ServerHandler, tool, tool_handler, tool_router};
+use serde_json::Value;
 
-use crate::{Batch, Store, look_up};
+use crate::failure::Failure;
+use crate::{Batch, Search, Store, find_words, look_up};
 
 const INSTRUCTIONS: &str = "Products by barcode (EAN, UPC, GTIN): name, brand, company, \
     category, ingredients, nutrition. Read `confidence` before relying on an answer. \
@@ -51,12 +53,31 @@ impl Tools {
         &self,
         Parameters(batch): Parameters<Batch>,
     ) -> CallToolResult {
-        match look_up(&self.store, batch).await {
-            Ok(answer) => CallToolResult::structured(answer),
-            Err(failure) => {
-                CallToolResult::error(vec![ContentBlock::text(failure.message)])
-            }
-        }
+        result(look_up(&self.store, batch).await)
+    }
+
+    #[tool(
+        description = "Find products by words of their name and brand, best known first",
+        annotations(
+            title = "Search products",
+            read_only_hint = true,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        )
+    )]
+    async fn search_products(
+        &self,
+        Parameters(search): Parameters<Search>,
+    ) -> CallToolResult {
+        result(find_words(&self.store, search).await)
+    }
+}
+
+fn result(answer: Result<Value, Failure>) -> CallToolResult {
+    match answer {
+        Ok(answer) => CallToolResult::structured(answer),
+        Err(failure) => CallToolResult::error(vec![ContentBlock::text(failure.message)]),
     }
 }
 

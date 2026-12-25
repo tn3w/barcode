@@ -9,12 +9,14 @@ use zstd::bulk::Decompressor;
 use zstd::dict::DecoderDictionary;
 
 use crate::block::{
-    Block, FOOTER_LENGTH, LARGEST_BLOCK, LARGEST_SECTION, MAGIC, payload, read_varint,
+    Block, FOOTER_LENGTH, LARGEST_BLOCK, LARGEST_SECTION, MAGIC, Texts, payload,
+    read_varint,
 };
 use crate::{Metadata, Product};
 
 pub struct Database {
     file: File,
+    size: u64,
     dictionary: DecoderDictionary<'static>,
     index: Vec<BlockPosition>,
     metadata: Metadata,
@@ -57,6 +59,7 @@ impl Database {
 
         Ok(Self {
             file,
+            size,
             dictionary: DecoderDictionary::copy(&dictionary),
             index: read_index(&index, dictionary_start)?,
             metadata,
@@ -92,6 +95,27 @@ impl Database {
             }
         }
         Ok(products)
+    }
+
+    pub fn blocks(&self) -> usize {
+        self.index.len()
+    }
+
+    pub fn size(&self) -> u64 {
+        self.size
+    }
+
+    pub fn read_texts(
+        &self,
+        block: usize,
+        mut is_wanted: impl FnMut(&Texts) -> bool,
+    ) -> Result<Vec<Product>> {
+        let position = self.index.get(block).context("wrong block")?;
+        let bytes = self.read_block(position)?;
+        let block = Block::decode(&bytes, position.first, &self.metadata)?;
+        let wanted =
+            (0..block.gtins.len()).filter(|position| is_wanted(&block.texts(*position)));
+        wanted.map(|position| block.product(position)).collect()
     }
 
     pub fn products(&self) -> impl Iterator<Item = Result<Product>> {
