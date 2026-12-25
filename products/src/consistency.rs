@@ -148,6 +148,9 @@ fn is_drink(fields: &Fields) -> bool {
 fn mentions(fields: &Fields, places: &[Field], names: &[&str]) -> bool {
     let texts = places.iter().filter_map(|field| fields.get(field));
     texts.map(|text| text.to_lowercase()).any(|text| {
+        let text = text
+            .replace("non-alcoholic", "")
+            .replace("non alcoholic", "");
         let mut words = text.split(|letter: char| !letter.is_alphanumeric());
         words.any(|word| names.contains(&word))
     })
@@ -338,6 +341,7 @@ mod tests {
         };
         let nutrients = [Field::Fat, Field::Carbohydrates, Field::Proteins];
         assert_eq!(left("Diet Coke", "100"), nutrients);
+        assert_eq!(left("Non Alcoholic Beverages", "100"), nutrients);
         assert_eq!(left("Lentils", "327"), [Field::Salt]);
         assert_eq!(left("Baking Soda", "0").len(), 5);
         assert_eq!(left("Tennessee Whiskey", "250").len(), 5);
