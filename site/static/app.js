@@ -1,7 +1,9 @@
 const main = document.querySelector("main");
 const search = document.querySelector("[name=q]");
 const scan = document.querySelector("#scan");
-const LEFT = "0001101 0011001 0010011 0111101 0100011 0110001 0101111 0111011 0110111 0001011";
+const LEFT =
+  "0001101 0011001 0010011 0111101 0100011 " +
+  "0110001 0101111 0111011 0110111 0001011";
 const PARITIES = "000000 001011 001101 001110 010011 011001 011100 010101 010110 011010";
 let typing = 0;
 let request = new AbortController();
@@ -28,8 +30,12 @@ customElements.define("bar-code", class extends HTMLElement {
 
     const pattern = bars(digits);
     const lines = [...pattern].map((bit, x) => (bit === "1" ? `M${x + 9.5} 0v40` : ""));
-    this.insertAdjacentHTML("afterbegin", `<svg viewBox="0 0 ${pattern.length + 18} 40"
-      shape-rendering="crispEdges" aria-hidden="true"><path stroke="#000" d="${lines.join("")}"/></svg>`);
+    const box = `0 0 ${pattern.length + 18} 40`;
+    const path = `<path stroke="#000" d="${lines.join("")}"/>`;
+    this.insertAdjacentHTML(
+      "afterbegin",
+      `<svg viewBox="${box}" shape-rendering="crispEdges">${path}</svg>`,
+    );
   }
 });
 
@@ -73,7 +79,9 @@ async function scanBarcode() {
   const video = { facingMode: "environment" };
   const stream = await navigator.mediaDevices.getUserMedia({ video });
   const dialog = document.createElement("dialog");
-  dialog.innerHTML = "<video autoplay muted playsinline></video><form method=dialog><button>Close</button></form>";
+  dialog.innerHTML =
+    "<video autoplay muted playsinline></video>" +
+    "<form method=dialog><button>Close</button></form>";
   document.body.append(dialog);
   dialog.firstChild.srcObject = stream;
   dialog.showModal();
@@ -103,8 +111,11 @@ document.addEventListener("click", (event) => {
   if (event.target.id === "csv") saveTable();
 });
 
-scan.addEventListener("click", () => scanBarcode().catch((error) => alert(error.message)));
-document.addEventListener("error", (event) => event.target.matches?.("img") && event.target.remove(), true);
+scan.addEventListener("click", () => {
+  scanBarcode().catch((error) => alert(error.message));
+});
+const removeImage = ({ target }) => target.matches?.("img") && target.remove();
+document.addEventListener("error", removeImage, true);
 [...document.images].filter(isBroken).forEach((image) => image.remove());
 scan.hidden = !("BarcodeDetector" in window && navigator.mediaDevices);
 showButtons();
