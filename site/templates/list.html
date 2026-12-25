@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block question %}{% if input != "barcodes" %}{{ question }}{% endif %}{% endblock %}
+{% block content %}
+<h1>{% if input == "barcodes" %}Compared{% else %}{{ question }}{% endif %}</h1>
+{% if rows.is_empty() %}
+<p>Nothing found</p>
+{% else %}
+<div>
+<table>
+<thead><tr><th></th><th>barcode</th>{% for name in fields.split(',') %}<th>{{ name.trim().replace('_', " ") }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for row in rows %}
+<tr><td>{% if let Some(image) = row.image %}<img src="{{ image }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}</td><td><a href="/{{ row.barcode }}">{{ row.barcode }}</a></td>{% if let Some(failure) = row.failure %}<td colspan="{{ row.cells.len() }}">{{ failure }}</td>{% else %}{% for cell in row.cells %}<td>{{ cell }}</td>{% endfor %}{% endif %}</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% endif %}
+<p>
+{% if let Some(cursor) = next_cursor %}<a href="/prefix?digits={{ question }}&amp;fields={{ fields|urlencode }}&amp;cursor={{ cursor }}">Next</a>{% endif %}
+{% if input == "q" %}<a href="/api/search?q={{ question|urlencode }}&amp;fields={{ fields|urlencode }}">JSON</a>{% endif %}
+{% if input == "digits" %}<a href="/api/prefix/{{ question }}?fields={{ fields|urlencode }}">JSON</a>{% endif %}
+</p>
+<form action="{{ path }}">
+<input type="hidden" name="{{ input }}" value="{{ question }}">
+<label>Fields <input name="fields" value="{{ fields }}" required></label>
+<button>Show</button>
+<button type="button" id="csv" hidden>CSV</button>
+</form>
+{% endblock %}

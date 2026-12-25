@@ -3,16 +3,33 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
-<title>{% block title %}Barcode{% endblock %}</title>
+{% block meta %}<title>Barcode</title>
+<meta name="robots" content="noindex">
+{% endblock -%}
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
 </head>
 <body>
-{% block content %}{% endblock %}
+<header>
+<a href="/">barcode</a>
 <form action="/search">
-<input name="q" aria-label="Barcode or name" placeholder="Barcode or name" required>
+<input name="q" type="search" aria-label="Name or barcode" placeholder="Name or barcode" value="{% block question %}{% endblock %}" autocomplete="off" required>
 <button>Look up</button>
+<button type="button" id="scan" hidden>Scan</button>
 </form>
-<p><a href="/">Start</a> · <a href="/api/stats">Sources</a> ·
-Data: <a href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database License</a> ·
-<a href="https://status.tn3w.dev/">Status</a></p>
+</header>
+<main>
+{% block content %}{% endblock %}
+</main>
+<footer>
+<a href="/docs">API</a>
+<a href="https://github.com/tn3w/barcode/releases">Download</a>
+<a href="https://github.com/tn3w/barcode">Code</a>
+<a href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database License</a>
+<a href="https://status.tn3w.dev/">Status</a>
+</footer>
 </body>
 </html>

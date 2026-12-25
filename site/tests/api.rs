@@ -412,7 +412,41 @@ async fn finds_products_by_words() {
     );
 
     let (_, _, page) = get(&store, "/search?q=stift").await;
-    assert!(page.contains(&format!("<a href=\"/{PEN}\">Grüner Stift</a>")));
+    assert!(page.contains("<td>Grüner Stift</td>"));
+}
+
+#[tokio::test]
+async fn pages_list_products() {
+    let (_directory, store) = store("Stift");
+    let (_, _, page) = get(&store, "/prefix?digits=4006381&fields=name").await;
+    assert!(
+        PENS.iter()
+            .all(|pen| page.contains(&format!("href=\"/{pen}\"")))
+    );
+
+    let path = format!("/table?barcodes={PEN}%0A96385074&fields=name,brand");
+    let (_, _, page) = get(&store, &path).await;
+    assert!(page.contains("<td>Stift</td>") && page.contains("No product is known"));
+
+    for path in [
+        "/search",
+        "/prefix?digits=1",
+        "/table",
+        "/table?barcodes=1&fields=x",
+    ] {
+        let (status, cache, _) = get(&store, path).await;
+        assert_eq!((status, cache.as_str()), (400, "no-store"), "{path}");
+    }
+
+    for (question, address) in [
+        (PEN, "/4006381333931"),
+        ("4006381", "/prefix?digits=4006381"),
+    ] {
+        let request = Request::get(format!("/search?q={question}"));
+        let request = request.body(Body::empty()).unwrap();
+        let response = router(store.clone()).oneshot(request).await.unwrap();
+        assert_eq!(response.headers()["location"], address);
+    }
 }
 
 #[tokio::test]
@@ -422,8 +456,8 @@ async fn pages_escape_data() {
     assert_eq!(status, 200);
     assert!(!page.contains("<script>") && page.contains("script"));
 
-    assert!(page.contains("EU Organic, Halal, en:de-oko-999"));
-    assert!(page.contains("calcium milligrams: 115"));
+    assert!(page.contains("EU Organic, Halal, de-oko-999"));
+    assert!(page.contains("<b>calcium:</b> 115 mg"));
 
     let (status, cache, page) = get(&store, "/96385074").await;
     assert_eq!((status, cache.as_str()), (404, "no-store"));
@@ -446,7 +480,7 @@ async fn pages_are_markdown_if_asked_for() {
 
         let body = to_bytes(response.into_body(), 1 << 20).await.unwrap();
         let body = String::from_utf8(body.to_vec()).unwrap();
-        assert!(body.starts_with("# "), "{body}");
+        assert!(body.contains("# "), "{body}");
         assert!(!body.contains("](/"), "{body}");
         assert_eq!(
             body.contains("**gtin:** 4006381333931"),

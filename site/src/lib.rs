@@ -2,6 +2,7 @@ mod answer;
 mod barcode;
 mod failure;
 mod fields;
+mod filters;
 mod markdown;
 mod mcp;
 mod pages;
@@ -50,6 +51,8 @@ pub fn router(store: Arc<Store>) -> Router {
         .route("/api/search", get(search))
         .route("/api/stats", get(statistics))
         .route("/search", get(pages::search))
+        .route("/prefix", get(pages::prefix))
+        .route("/table", get(pages::table))
         .route("/openapi.json", get(description))
         .layer(from_fn(add_cache))
         .layer(from_fn(markdown::answer))
@@ -221,6 +224,14 @@ async fn prefix(
     page: Result<Query<Page>, QueryRejection>,
 ) -> Answer {
     let Query(page) = page.map_err(wrong_query)?;
+    Ok(Json(find_prefix(&store, digits, page).await?))
+}
+
+async fn find_prefix(
+    store: &Store,
+    digits: String,
+    page: Page,
+) -> Result<Value, Failure> {
     let fields = Fields::parse(page.fields.as_deref())?;
     let limit = read_limit(page.limit.unwrap_or(LARGEST_PAGE))?;
     let (mut first, last) = prefix_range(&digits)?;
@@ -251,7 +262,7 @@ async fn prefix(
     if let Some(cursor) = next_cursor {
         answer["next_cursor"] = cursor.into();
     }
-    Ok(Json(answer))
+    Ok(answer)
 }
 
 fn prefix_range(digits: &str) -> Result<(u64, u64), Failure> {

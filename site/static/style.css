@@ -1,0 +1,37 @@
+:root { color-scheme: light dark; accent-color: #d3122a; font: 1rem/1.5 Helvetica, Arial, sans-serif }
+body { max-width: 50rem; margin: auto; padding: 1rem }
+a { color: inherit; text-decoration-color: #d3122a; text-underline-offset: .2em }
+header { position: sticky; top: 0; padding: .5rem 0; background: Canvas; z-index: 1 }
+header a { font-weight: 900; text-decoration: none }
+header, form, footer { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center }
+header form, label, input { flex: 1 }
+label { flex-basis: 100% }
+input, textarea, button { font: inherit; box-sizing: border-box; padding: .4rem .6rem; border: 1px solid; border-radius: 0 }
+input, textarea { width: 100%; min-width: 9rem }
+button { background: CanvasText; color: Canvas }
+:focus-visible { outline: 3px solid #d3122a }
+h1, h2 { line-height: 1.1; font-weight: 900; overflow-wrap: anywhere }
+h1 { font-size: clamp(2rem, 7vw, 3.5rem); margin: 1rem 0; padding-bottom: 1rem; border-bottom: .6rem solid }
+h2 { margin-top: 3rem; padding-top: .5rem; border-top: .25rem solid }
+ul, nav { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0 1.5rem; padding: 0; list-style: none }
+li { padding: .4rem 0; border-top: 1px solid; overflow-wrap: anywhere }
+li b { display: block; font-size: .8rem; opacity: .7 }
+progress { width: 100%; height: .4rem; display: block }
+img { vertical-align: middle; background: #fff }
+nav { gap: 1rem }
+nav a { border: 1px solid; padding: .75rem; text-decoration: none; font-weight: 900 }
+nav img { display: block; width: 100%; height: 9rem; object-fit: contain; margin-bottom: .5rem }
+td img { width: 2.5rem; height: 2.5rem; object-fit: contain }
+article { display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: center; margin-top: 1rem; padding: 1.5rem; border: .3rem solid }
+article img { width: 11rem; height: 11rem; object-fit: contain }
+article div { flex: 1 14rem; overflow: visible }
+article h1 { font-size: clamp(1.5rem, 5vw, 2.4rem); border: 0; margin: .2rem 0; padding: 0 }
+article p { margin: .3rem 0 }
+main > form, details { margin-top: 2rem }
+main > div { overflow: auto }
+table { border-collapse: collapse; width: 100% }
+th, td { text-align: left; vertical-align: top; padding: .3rem 1rem .3rem 0; border-bottom: 1px solid }
+bar-code { display: inline-block; padding: .5rem; background: #fff; color: #000; font: 1rem monospace; letter-spacing: .3em; text-align: center }
+bar-code svg { display: block; width: 14rem; max-width: 100% }
+footer { margin-top: 3rem; padding-top: .5rem; border-top: .25rem solid }
+video { width: 100% }

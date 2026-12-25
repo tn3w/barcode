@@ -1,13 +1,49 @@
 {% extends "base.html" %}
-{% block title %}{{ title }}{% endblock %}
+{% block meta %}{% include "meta.html" %}<script type="application/ld+json">{{ schema|safe }}</script>
+{% endblock %}
 {% block content %}
-<script type="application/ld+json">{{ schema|safe }}</script>
-<h1>{{ title }}</h1>
+<article>
+{% if let Some(image) = image %}<img src="{{ image }}" alt="{{ name }}" referrerpolicy="no-referrer">{% endif %}
+<div>
+{% if let Some(brand) = brand %}<a href="/search?q={{ brand|urlencode }}">{{ brand }}</a>{% endif %}
+<h1>{{ name }}</h1>
+{% if let Some(kind) = kind %}<p>{{ kind }}</p>{% endif %}
+{% if let Some(quantity) = quantity %}<p><strong>{{ quantity }}</strong></p>{% endif %}
+</div>
+<bar-code>{{ gtin }}</bar-code>
+</article>
+{% if let Some(company) = company %}
+<p>{% if !company.host.is_empty() %}<img src="https://icons.duckduckgo.com/ip3/{{ company.host }}.ico" alt="" height="32" referrerpolicy="no-referrer"> {% endif %}
+{%- if let Some(website) = company.website %}<a href="{{ website }}" rel="nofollow noreferrer">{{ company.name }}</a>{% else %}{{ company.name }}{% endif %} {{ company.place }}</p>
+{% endif %}
+{% if !facts.is_empty() %}
 <ul>
-{% for (name, value) in rows %}
-<li><b>{{ name }}:</b> {{ value }}</li>
+{% for fact in facts %}
+<li><b>{{ fact.name }}:</b> {{ fact.value }}</li>
 {% endfor %}
 </ul>
-<p><a href="https://github.com/tn3w/barcode/issues/new?title=Wrong+data+for+{{ gtin }}">Report wrong data</a></p>
-<p>The issuing country is where the barcode was registered, not where the product was made.</p>
+{% endif %}
+{% if !nutrients.is_empty() %}
+<h2>Per 100 g</h2>
+<ul>
+{% for nutrient in nutrients %}
+<li><b>{{ nutrient.name }}:</b> {{ nutrient.amount }} {{ nutrient.unit }}{% if let Some(grams) = nutrient.grams() %}<progress max="100" value="{{ grams }}" aria-hidden="true"></progress>{% endif %}</li>
+{% endfor %}
+</ul>
+{% endif %}
+{% if let Some(ingredients) = ingredients %}
+<h2>Ingredients</h2>
+<p>{{ ingredients }}</p>
+{% endif %}
+<details>
+<summary>Details</summary>
+<ul>
+{% for fact in details %}
+<li><b>{{ fact.name }}:</b> {{ fact.value }}</li>
+{% endfor %}
+</ul>
+</details>
+<p><a href="/api/gtin/{{ gtin }}">JSON</a> ·
+{% if let Some(digits) = neighbours %}<a href="/prefix?digits={{ digits }}">Neighbours</a> ·
+{% endif %}<a href="https://github.com/tn3w/barcode/issues/new?title=Wrong+data+for+{{ gtin }}">Report wrong data</a></p>
 {% endblock %}

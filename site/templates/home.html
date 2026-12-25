@@ -1,12 +1,26 @@
 {% extends "base.html" %}
+{% block meta %}{% include "meta.html" %}<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Barcode","url":"https://barcode.tn3w.dev/","applicationCategory":"ReferenceApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":0,"priceCurrency":"EUR"}}</script>
+{% endblock %}
 {% block content %}
-<h1>What is behind a barcode?</h1>
-<p>{{ products }} products, built on {{ built }}.
-<a href="/docs">API</a>, <a href="https://github.com/tn3w/barcode">code</a></p>
-<p>Contains data from</p>
+<h1>{{ products|thousands }} products</h1>
+<nav>
+{% for product in examples %}
+<a href="/{{ product.barcode }}">{% if let Some(image) = product.image %}<img src="{{ image }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}{{ product.cells.concat() }}</a>
+{% endfor %}
+</nav>
+<form action="/table">
+<label>Barcodes <textarea name="barcodes" rows="3" required>3017620422003
+4008400402222
+8000500310427</textarea></label>
+<label>Fields <input name="fields" value="name,brand,quantity,nutri_score,sugars_grams_per_100_grams"></label>
+<button>Compare</button>
+</form>
+<details>
+<summary>{{ sources.len() }} sources, {{ built }}</summary>
 <ul>
-{% for (name, url) in sources %}
-<li><a href="{{ url }}">{{ name }}</a></li>
+{% for (name, url, count) in sources %}
+<li><a href="{{ url }}">{{ name }}</a> {{ count|thousands }}<progress max="{{ products }}" value="{{ count }}" aria-hidden="true"></progress></li>
 {% endfor %}
 </ul>
+</details>
 {% endblock %}
