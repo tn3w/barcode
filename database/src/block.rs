@@ -1,3 +1,5 @@
+use std::cell::OnceCell;
+
 use anyhow::{Context, Result, ensure};
 use products::{Field, Gtin, Source};
 
@@ -62,8 +64,13 @@ pub struct Block<'a> {
     months: &'a [u8],
     confidences: &'a [u8],
     source_bits: Vec<u64>,
-    websites: Vec<&'a str>,
-    fields: Vec<Vec<&'a str>>,
+    websites: Column<'a>,
+    fields: Vec<Column<'a>>,
+}
+
+struct Column<'a> {
+    text: &'a str,
+    lines: OnceCell<Vec<&'a str>>,
 }
 
 impl<'a> Block<'a> {
@@ -105,8 +112,9 @@ impl<'a> Block<'a> {
         })
     }
 
-    pub fn texts(&self, position: usize) -> Texts<'_> {
+    pub fn texts(&self, position: usize) -> Texts<'_, 'a> {
         Texts {
+            gtin: self.gtins[position],
             sources: self.source_bits[position].count_ones() as usize,
             block: self,
             position,
@@ -114,9 +122,9 @@ impl<'a> Block<'a> {
     }
 
     pub fn product(&self, position: usize) -> Result<Product> {
-        let text = |column: &[&str]| {
-            let text = column.get(position).filter(|text| !text.is_empty());
-            text.map(|text| text.to_string())
+        let text = |column: &Column| {
+            let text = column.get(position);
+            (!text.is_empty()).then(|| text.to_owned())
         };
         let confidence = CONFIDENCES.get(self.confidences[position] as usize);
 
@@ -144,31 +152,37 @@ impl<'a> Block<'a> {
     }
 }
 
-pub struct Texts<'a> {
+pub struct Texts<'a, 'b> {
+    pub gtin: Gtin,
     pub sources: usize,
-    block: &'a Block<'a>,
+    block: &'a Block<'b>,
     position: usize,
 }
 
-impl Texts<'_> {
+impl Texts<'_, '_> {
     pub fn get(&self, field: Field) -> &str {
         let fields = &self.block.metadata.fields;
         let column = fields.iter().position(|other| *other == field);
-        let column = column.map(|column| &self.block.fields[column]);
-        let text = column.and_then(|column| column.get(self.position));
-        text.copied().unwrap_or_default()
+        column.map_or("", |column| self.block.fields[column].get(self.position))
     }
 }
 
-fn read_column<'a>(bytes: &mut &'a [u8], count: usize) -> Result<Vec<&'a str>> {
-    let length = read_varint(bytes)? as usize;
-    if length == 0 {
-        return Ok(Vec::new());
+impl<'a> Column<'a> {
+    fn get(&self, position: usize) -> &'a str {
+        let lines = self.lines.get_or_init(|| self.text.split('\n').collect());
+        lines.get(position).copied().unwrap_or_default()
     }
+}
 
-    let lines: Vec<&str> = str::from_utf8(take(bytes, length)?)?.split('\n').collect();
-    ensure!(lines.len() == count, "wrong column size");
-    Ok(lines)
+fn read_column<'a>(bytes: &mut &'a [u8], count: usize) -> Result<Column<'a>> {
+    let length = read_varint(bytes)? as usize;
+    let text = str::from_utf8(take(bytes, length)?)?;
+    let breaks = text.bytes().filter(|byte| *byte == b'\n').count();
+    ensure!(length == 0 || breaks + 1 == count, "wrong column size");
+    Ok(Column {
+        text,
+        lines: OnceCell::new(),
+    })
 }
 
 pub fn payload(gtin: Gtin) -> u64 {

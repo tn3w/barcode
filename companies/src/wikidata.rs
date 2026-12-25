@@ -47,6 +47,7 @@ struct Item {
     labels: HashSet<String>,
     countries: Vec<String>,
     headquarters: Vec<String>,
+    headquarter_countries: Vec<String>,
     owners: Vec<Id>,
     is_company: bool,
     sitelinks: u32,
@@ -88,6 +89,9 @@ impl Wikidata {
                 item.countries.push(country);
             }
         });
+        wikidata.fill(ask("wdt:P159/wdt:P17/wdt:P297 ?value")?, |item, country| {
+            item.headquarter_countries.push(country);
+        });
         wikidata.fill(ask("wdt:P856 ?value")?, |item, address| {
             let shortest = item
                 .company
@@ -119,7 +123,12 @@ impl Wikidata {
             if let [country] = &item.countries[..] {
                 item.company.country = Some(country.clone());
             }
-            if let [city] = &item.headquarters[..] {
+            let places = &item.headquarter_countries;
+            let is_abroad = |country| !places.is_empty() && !places.contains(country);
+            let is_wrong = item.company.country.as_ref().is_some_and(is_abroad);
+            if let [city] = &item.headquarters[..]
+                && !is_wrong
+            {
                 item.company.address = Some(city.clone());
             }
         }

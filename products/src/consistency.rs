@@ -8,6 +8,8 @@ const KILOJOULES_PER_KILOCALORIE: f64 = 4.184;
 const LARGEST_TOTAL: f64 = 105.0;
 const LARGEST_ROUNDING: f64 = 1.0;
 const LEAST_COMPARED_ENERGY: f64 = 50.0;
+const MOST_ENERGY_OF_NOTHING: f64 = 20.0;
+const NOTHING: f64 = 0.5;
 const MOST_SALT_IN_DRINKS: f64 = 5.0;
 const DRINKS: [&str; 15] = [
     "beer",
@@ -26,7 +28,12 @@ const DRINKS: [&str; 15] = [
     "waters",
     "wines",
 ];
-const NOT_YET_DRINKS: [&str; 7] = [
+const NAMES_OF_DRINKS: [&str; 6] =
+    ["coca", "coke", "fanta", "lemonade", "pepsi", "sprite"];
+const NOT_YET_DRINKS: [&str; 13] = [
+    "baking",
+    "bicarbonate",
+    "brine",
     "concentrates",
     "dehydrated",
     "instant",
@@ -34,7 +41,40 @@ const NOT_YET_DRINKS: [&str; 7] = [
     "powder",
     "powdered",
     "powders",
+    "salt",
+    "seasoning",
+    "seasonings",
 ];
+const ALCOHOL: [&str; 26] = [
+    "alcohol",
+    "alcoholic",
+    "beer",
+    "beers",
+    "bourbon",
+    "brandy",
+    "champagne",
+    "cider",
+    "cognac",
+    "gin",
+    "liqueur",
+    "liqueurs",
+    "liquor",
+    "rum",
+    "sake",
+    "schnaps",
+    "spirits",
+    "tequila",
+    "vodka",
+    "whiskey",
+    "whisky",
+    "wine",
+    "wines",
+    "алкогольные",
+    "виски",
+    "водка",
+];
+const FROM_DEAD_ANIMALS: [&str; 4] =
+    ["en:crustaceans", "en:fish", "en:gelatin", "en:molluscs"];
 const FROM_ANIMALS: [&str; 6] = [
     "en:crustaceans",
     "en:eggs",
@@ -48,6 +88,7 @@ pub fn make_consistent(fields: &mut Fields) {
     drop_impossible_nutrients(fields);
     drop_impossible_salt(fields);
     correct_energy(fields);
+    drop_energy_of_nothing(fields);
     separate_allergens_from_traces(fields);
 }
 
@@ -96,14 +137,55 @@ fn drop_impossible_salt(fields: &mut Fields) {
 
 fn is_drink(fields: &Fields) -> bool {
     let categories = [Field::Category, Field::CategoryId];
-    let categories = categories.iter().filter_map(|field| fields.get(field));
-    let text = categories.cloned().collect::<Vec<_>>().join(" ");
-    let text = text.to_lowercase();
-    let has = |names: &[&str]| {
+    let is_named_like_one = is_without_nutrients(fields)
+        && (mentions(fields, &[Field::Name], &DRINKS)
+            || mentions(fields, &[Field::Name, Field::Brand], &NAMES_OF_DRINKS));
+    let all = [Field::Category, Field::CategoryId, Field::Name];
+    (mentions(fields, &categories, &DRINKS) || is_named_like_one)
+        && !mentions(fields, &all, &NOT_YET_DRINKS)
+}
+
+fn mentions(fields: &Fields, places: &[Field], names: &[&str]) -> bool {
+    let texts = places.iter().filter_map(|field| fields.get(field));
+    texts.map(|text| text.to_lowercase()).any(|text| {
         let mut words = text.split(|letter: char| !letter.is_alphanumeric());
         words.any(|word| names.contains(&word))
-    };
-    has(&DRINKS) && !has(&NOT_YET_DRINKS)
+    })
+}
+
+fn is_without_nutrients(fields: &Fields) -> bool {
+    let all = [Field::Fat, Field::Carbohydrates, Field::Proteins];
+    all.iter().all(|field| fields.contains_key(field)) && total(fields) < NOTHING
+}
+
+fn has_other_energy(fields: &Fields) -> bool {
+    let others = fields.get(&Field::Nutrients);
+    others.is_some_and(|others| others.contains("alcohol") || others.contains("polyols"))
+}
+
+fn drop_energy_of_nothing(fields: &mut Fields) {
+    let energy = amount(fields, Field::EnergyKcal).unwrap_or_default();
+    let fiber = amount(fields, Field::Fiber).unwrap_or_default();
+    let places = [Field::Name, Field::Category, Field::CategoryId];
+    if !is_without_nutrients(fields)
+        || energy <= MOST_ENERGY_OF_NOTHING + 2.0 * fiber
+        || has_other_energy(fields)
+        || mentions(fields, &places, &ALCOHOL)
+    {
+        return;
+    }
+    fields.remove(&Field::EnergyKcal);
+    if !is_drink(fields) {
+        for field in [
+            Field::Fat,
+            Field::SaturatedFat,
+            Field::Carbohydrates,
+            Field::Sugars,
+            Field::Proteins,
+        ] {
+            fields.remove(&field);
+        }
+    }
 }
 
 fn correct_energy(fields: &mut Fields) {
@@ -119,11 +201,9 @@ fn correct_energy(fields: &mut Fields) {
     let expected = 9.0 * fat + 4.0 * carbohydrates + 4.0 * proteins;
     let least = 0.7 * (expected - 4.0 * fiber.min(carbohydrates));
     let plausible = least..=1.3 * (expected + 2.0 * fiber);
-    let has_other_energy = fields
-        .get(&Field::Nutrients)
-        .is_some_and(|others| others.contains("alcohol") || others.contains("polyols"));
-
-    if expected < LEAST_COMPARED_ENERGY || has_other_energy || plausible.contains(&energy)
+    if expected < LEAST_COMPARED_ENERGY
+        || has_other_energy(fields)
+        || plausible.contains(&energy)
     {
         return;
     }
@@ -161,6 +241,12 @@ fn separate_allergens_from_traces(fields: &mut Fields) {
     });
     keep(fields, Field::Labels, |label| {
         !contradicts_allergens(label, &allergens)
+    });
+    let has = |animals: &[&str]| allergens.split(' ').any(|item| animals.contains(&item));
+    keep(fields, Field::IngredientAnalysis, |item| match item {
+        "vegan=yes" => !has(&FROM_ANIMALS),
+        "vegetarian=yes" => !has(&FROM_DEAD_ANIMALS),
+        _ => true,
     });
 }
 
@@ -238,6 +324,26 @@ mod tests {
     }
 
     #[test]
+    fn nothing_has_no_energy() {
+        let left = |name, energy| {
+            let fields = consistent([
+                (Field::Name, name),
+                (Field::EnergyKcal, energy),
+                (Field::Salt, "11.25"),
+                (Field::Fat, "0"),
+                (Field::Carbohydrates, "0"),
+                (Field::Proteins, "0"),
+            ]);
+            fields.into_keys().skip(1).collect::<Vec<_>>()
+        };
+        let nutrients = [Field::Fat, Field::Carbohydrates, Field::Proteins];
+        assert_eq!(left("Diet Coke", "100"), nutrients);
+        assert_eq!(left("Lentils", "327"), [Field::Salt]);
+        assert_eq!(left("Baking Soda", "0").len(), 5);
+        assert_eq!(left("Tennessee Whiskey", "250").len(), 5);
+    }
+
+    #[test]
     fn allergens_do_not_contradict_traces_and_labels() {
         let vegan = consistent([
             (Field::Allergens, "en:eggs en:soybeans"),
@@ -255,5 +361,17 @@ mod tests {
         ]);
         assert_eq!(bread[&Field::Traces], "en:nuts");
         assert_eq!(bread[&Field::Labels], "en:organic");
+
+        let analysis = "palm_oil=no vegan=yes vegetarian=yes";
+        let analyzed = |allergens| {
+            let values = [
+                (Field::Allergens, allergens),
+                (Field::IngredientAnalysis, analysis),
+            ];
+            consistent(values)[&Field::IngredientAnalysis].clone()
+        };
+        assert_eq!(analyzed("en:nuts"), analysis);
+        assert_eq!(analyzed("en:milk"), "palm_oil=no vegetarian=yes");
+        assert_eq!(analyzed("en:fish"), "palm_oil=no");
     }
 }

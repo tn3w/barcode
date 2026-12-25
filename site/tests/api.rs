@@ -408,13 +408,19 @@ async fn tools_look_up_barcodes() {
 
 #[tokio::test]
 async fn finds_products_by_words() {
-    let (_directory, store) = store("Grüner Stift");
+    let (_directory, store) = store("Grüner Stift 500 g");
     let path = "/api/search?q=GRUNER+stift&limit=2&fields=name";
     let (_, cache, body) = get(&store, path).await;
     let answer = assert_described("SearchAnswer", &body);
     assert_eq!(cache, "public, max-age=3600");
     assert_eq!(answer["products"].as_array().unwrap().len(), 2);
-    assert_eq!(answer["products"][0]["name"], "Grüner Stift");
+    assert_eq!(answer["products"][0]["name"], "Grüner Stift 500 g");
+
+    for question in [PEN, "stift+0,5+KG", "stift+500g"] {
+        let path = format!("/api/search?q={question}");
+        let answer = assert_described("SearchAnswer", &get(&store, &path).await.2);
+        assert_eq!(answer["products"][0]["gtin"], PEN, "{question}");
+    }
 
     let (_, _, body) = get(&store, "/api/search?q=roter+stift").await;
     assert_eq!(
@@ -423,7 +429,7 @@ async fn finds_products_by_words() {
     );
 
     let (_, _, page) = get(&store, "/search?q=stift").await;
-    assert!(page.contains("<td>Grüner Stift</td>"));
+    assert!(page.contains("<td>Grüner Stift 500 g</td>"));
 }
 
 #[tokio::test]

@@ -8,7 +8,7 @@ use database::Database;
 
 use crate::gaps::decode;
 
-pub const MAGIC: &[u8; 8] = b"SEARCH\x00\x01";
+pub const MAGIC: &[u8; 8] = b"SEARCH\x00\x02";
 pub const BUCKETS: u32 = 1 << 24;
 pub const BUCKETS_PER_GROUP: u32 = 64;
 const GROUPS: usize = (BUCKETS / BUCKETS_PER_GROUP) as usize;
@@ -39,7 +39,7 @@ impl Index {
         })
     }
 
-    pub fn blocks_with(&self, words: &[String]) -> Result<Vec<usize>> {
+    pub(crate) fn blocks_with(&self, words: &[String]) -> Result<Vec<usize>> {
         let lists = words.iter().map(|word| self.blocks_of(bucket(word)));
         let mut lists: Vec<Vec<u32>> = lists.collect::<Result<_>>()?;
         lists.sort_by_key(Vec::len);

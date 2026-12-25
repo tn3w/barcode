@@ -1,4 +1,5 @@
 use std::env;
+use std::io::{self, BufWriter, Write};
 use std::path::Path;
 use std::time::Instant;
 
@@ -27,15 +28,27 @@ fn main() -> Result<()> {
             println!("{}", serde_json::to_string_pretty(database.metadata())?);
             return Ok(());
         }
+        ["export", file] => return export(Path::new(file)),
         _ => bail!(
             "usage: database merge <facts-directory> <shard> <output-file>\n\
              \x20      database build <merged-directory> <output-file>\n\
              \x20      database check <file> [barcode...]\n\
+             \x20      database export <file>\n\
              \x20      database metadata <file>"
         ),
     }
     eprintln!("{:.1} s", started.elapsed().as_secs_f32());
     Ok(())
+}
+
+fn export(file: &Path) -> Result<()> {
+    let database = Database::open(file)?;
+    let mut output = BufWriter::new(io::stdout().lock());
+    for product in database.products() {
+        serde_json::to_writer(&mut output, &product?)?;
+        writeln!(output)?;
+    }
+    Ok(output.flush()?)
 }
 
 fn check(file: &Path, barcodes: &[&str]) -> Result<()> {

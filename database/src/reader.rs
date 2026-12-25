@@ -103,17 +103,14 @@ impl Database {
         self.file.size()
     }
 
-    pub fn read_texts(
-        &self,
-        block: usize,
-        mut is_wanted: impl FnMut(&Texts) -> bool,
-    ) -> Result<Vec<Product>> {
+    pub fn read_texts(&self, block: usize, read: impl FnMut(Texts)) -> Result<()> {
         let position = self.index.get(block).context("wrong block")?;
         let bytes = self.read_block(position)?;
         let block = Block::decode(&bytes, position.first, &self.metadata)?;
-        let wanted =
-            (0..block.gtins.len()).filter(|position| is_wanted(&block.texts(*position)));
-        wanted.map(|position| block.product(position)).collect()
+        (0..block.gtins.len())
+            .map(|position| block.texts(position))
+            .for_each(read);
+        Ok(())
     }
 
     pub fn products(&self) -> impl Iterator<Item = Result<Product>> {

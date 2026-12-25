@@ -19,7 +19,9 @@ Use the free API at https://barcode.tn3w.dev. It needs no key. With MCP, use the
 
 ## Reading the answer
 
-- `confidence` is `low` if only one marketplace knows the product or the sources disagree.
+- `confidence` is `high` if at least two independent origins agree on the name. It is `low` if only marketplaces
+  know the product, shops give out this barcode themselves, most of at least three origins name a different
+  product, or it has no name and is in no official register. Everything else is `medium`.
 - `derived` holds values read out of the name and other texts. No source states them.
 - `issuing_country` is where the barcode was registered, not where the product was made.
 - Fields without a known value are left out. A missing allergen does not mean the product is free of it:

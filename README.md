@@ -13,6 +13,9 @@ What is behind a barcode? An open database of products by GTIN (EAN, UPC), built
 | `search` | Finds products by words: which blocks of the database have a word |
 | `site` | API and page |
 
+The finished files are at [barcode.tn3w.dev/downloads](https://barcode.tn3w.dev/downloads/),
+[DOWNLOADS.md](DOWNLOADS.md) explains them.
+
 Every source writes facts to `<directory>/<shard>/<name>.ndjson.zst`. `database` merges the 64
 shards one by one, so no step needs all data in memory or on disk. GitHub Actions does all heavy
 work and publishes the finished file as a release.

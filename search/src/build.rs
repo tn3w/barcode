@@ -9,7 +9,7 @@ use rayon::prelude::*;
 
 use crate::gaps::encode;
 use crate::index::{BUCKETS, BUCKETS_PER_GROUP, bucket, header};
-use crate::words;
+use crate::words::{spell_measures, words};
 
 const QUALITIES_PER_SOURCE: usize = 32;
 
@@ -75,7 +75,8 @@ fn read_block(database: &Database, block: usize) -> Result<(u8, Vec<u32>)> {
             let words = words(texts.get(field));
             buckets.extend(words.iter().map(|word| bucket(word)));
         }
-        false
+        let measures = spell_measures(texts.get(Field::Quantity));
+        buckets.extend(measures.split_whitespace().map(bucket));
     })?;
     buckets.sort_unstable();
     buckets.dedup();

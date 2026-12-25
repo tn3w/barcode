@@ -124,7 +124,7 @@ fn find(data: &Data, gtin: Gtin) -> anyhow::Result<Option<Map<String, Value>>> {
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct Batch {
-    #[schemars(description = "1 to 100 barcodes: EAN, UPC or GTIN")]
+    #[schemars(description = "EAN, UPC or GTIN", length(min = 1, max = 100))]
     barcodes: Vec<String>,
     #[schemars(description = "Names of the wanted fields, all if missing")]
     fields: Option<Vec<String>>,
@@ -179,13 +179,10 @@ struct Selection {
     fields: Option<String>,
 }
 
-#[derive(Deserialize, JsonSchema)]
+#[derive(Deserialize)]
 struct Search {
-    #[schemars(description = "Words of the name or brand, all must occur")]
     q: String,
-    #[schemars(description = "1 to 100 products, 20 if missing")]
     limit: Option<usize>,
-    #[schemars(description = "Names of the wanted fields, separated by commas")]
     fields: Option<String>,
 }
 
@@ -205,7 +202,14 @@ async fn find_words(store: &Store, search: Search) -> Result<Value, Failure> {
         let message = "Send at least one word and at most 200 letters as q.";
         return Err(Failure::invalid("invalid_request", message));
     }
-    let answers = store.search(question.clone(), limit).await?;
+    let answers = match barcode::parse(&question) {
+        Ok(gtin) => store
+            .read(move |data| find(data, gtin))
+            .await?
+            .into_iter()
+            .collect(),
+        Err(_) => store.search(question.clone(), limit).await?,
+    };
     let products = answers.into_iter().map(|answer| fields.select(answer));
     Ok(json!({"q": question, "products": products.collect::<Vec<_>>()}))
 }

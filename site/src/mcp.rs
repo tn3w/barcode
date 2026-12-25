@@ -4,11 +4,13 @@ use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::{
     CallToolResult, ContentBlock, Implementation, ServerCapabilities, ServerConfig,
 };
+use rmcp::schemars::{self, JsonSchema};
 use rmcp::transport::streamable_http_server::session::never::NeverSessionManager;
 use rmcp::transport::streamable_http_server::{
     StreamableHttpServerConfig, StreamableHttpService,
 };
 use rmcp::{ServerHandler, tool, tool_handler, tool_router};
+use serde::Deserialize;
 use serde_json::Value;
 
 use crate::failure::Failure;
@@ -18,6 +20,18 @@ const INSTRUCTIONS: &str = "Products by barcode (EAN, UPC, GTIN): name, brand, c
     category, ingredients, nutrition. Read `confidence` before relying on an answer. \
     `derived` holds values read out of texts, not stated by a source. Never rely on \
     allergens for a decision about health.";
+
+#[derive(Deserialize, JsonSchema)]
+struct Question {
+    #[schemars(
+        description = "Words of the name or brand, a quantity such as 400 g, or a barcode"
+    )]
+    q: String,
+    #[schemars(description = "20 if missing", range(min = 1, max = 100))]
+    limit: Option<usize>,
+    #[schemars(description = "Names of the wanted fields, all if missing")]
+    fields: Option<Vec<String>>,
+}
 
 #[derive(Clone)]
 pub struct Tools {
@@ -57,7 +71,7 @@ impl Tools {
     }
 
     #[tool(
-        description = "Find products by words of their name and brand, best known first",
+        description = "Find products by words of their name and brand, exact names first",
         annotations(
             title = "Search products",
             read_only_hint = true,
@@ -68,8 +82,13 @@ impl Tools {
     )]
     async fn search_products(
         &self,
-        Parameters(search): Parameters<Search>,
+        Parameters(question): Parameters<Question>,
     ) -> CallToolResult {
+        let search = Search {
+            q: question.q,
+            limit: question.limit,
+            fields: question.fields.map(|names| names.join(",")),
+        };
         result(find_words(&self.store, search).await)
     }
 }

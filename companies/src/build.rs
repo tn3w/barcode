@@ -191,20 +191,52 @@ fn owner(
     Some((payload, Owner::Brand(name)))
 }
 
+fn identities(company: &Company) -> Vec<String> {
+    let name = normalize(&company.name);
+    let ids = [&company.lei, &company.wikidata].into_iter().flatten();
+    let mut identities: Vec<String> = ids.cloned().collect();
+
+    if let Some(host) = host(company) {
+        identities.push(format!("{name} at {host}"));
+    }
+    if company.country.is_some() || identities.is_empty() {
+        identities.push(format!("{name} {:?}", company.country));
+    }
+    identities
+}
+
+fn host(company: &Company) -> Option<&str> {
+    let host = company.website.as_deref()?.split('/').nth(2)?;
+    Some(host.trim_start_matches("www."))
+}
+
+fn differ(left: Option<&str>, right: Option<&str>) -> bool {
+    left.zip(right).is_some_and(|(left, right)| left != right)
+}
+
 impl Directory {
     fn add(&mut self, mut company: Company) -> u32 {
         company.name = company.name.trim().to_owned();
-        let identity = [&company.lei, &company.wikidata]
-            .into_iter()
-            .flatten()
-            .next();
-        let identity = identity.cloned().unwrap_or_else(|| {
-            format!("{} {:?}", normalize(&company.name), company.country)
+        let identities = identities(&company);
+        let known = identities
+            .iter()
+            .filter_map(|name| self.positions.get(name));
+        let known = known.copied().find(|position| {
+            let other = &self.companies[*position as usize];
+            !differ(company.lei.as_deref(), other.lei.as_deref())
+                && !differ(host(&company), host(other))
         });
-        let next = self.companies.len() as u32;
-        let position = *self.positions.entry(identity).or_insert(next);
-        if position == next {
-            self.companies.push(company);
+
+        let position = known.unwrap_or(self.companies.len() as u32);
+        match known {
+            Some(position) => {
+                let known = &mut self.companies[position as usize];
+                *known = std::mem::take(known).completed_by(company);
+            }
+            None => self.companies.push(company),
+        }
+        for identity in identities {
+            self.positions.entry(identity).or_insert(position);
         }
         position
     }
@@ -216,5 +248,31 @@ impl Companies {
         serde_json::to_writer(&mut file, self)?;
         file.finish()?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn company(name: &str, lei: &str, website: &str) -> Company {
+        let text = |text: &str| (!text.is_empty()).then(|| text.to_owned());
+        Company {
+            name: name.into(),
+            country: Some("DE".into()),
+            website: text(website),
+            lei: text(lei),
+            ..Company::default()
+        }
+    }
+
+    #[test]
+    fn spellings_of_one_company_are_joined() {
+        let mut directory = Directory::default();
+        let website = "https://www.beiersdorf.com";
+        let first = directory.add(company("Beiersdorf Aktiengesellschaft", "L4", ""));
+        assert_eq!(directory.add(company("BEIERSDORF AG", "", website)), first);
+        assert_eq!(directory.companies[0].website.as_deref(), Some(website));
+        assert_ne!(directory.add(company("Beiersdorf AG", "L5", "")), first);
     }
 }

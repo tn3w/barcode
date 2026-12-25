@@ -45,6 +45,15 @@
                 "name,brand"
               ]
             }
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "ETag of an earlier answer",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -56,7 +65,18 @@
                   "$ref": "#/components/schemas/Product"
                 }
               }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Changes with the answer",
+                "schema": {
+                  "type": "string"
+                }
+              }
             }
+          },
+          "304": {
+            "$ref": "#/components/responses/NotModified"
           },
           "400": {
             "description": "The request is wrong, for example the length or check digit of the barcode",
@@ -77,6 +97,9 @@
                 }
               }
             }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
         }
       }
@@ -90,7 +113,7 @@
             "name": "q",
             "in": "query",
             "required": true,
-            "description": "Words of the name or brand, all must occur. Case and accents do not matter.",
+            "description": "Words of the name or brand, all must occur, or a barcode. Case, accents, hyphens and apostrophes do not matter. Quantities are compared in the same unit: 0.5 l finds 500ml.",
             "schema": {
               "type": "string",
               "minLength": 1,
@@ -123,18 +146,38 @@
                 "name,brand"
               ]
             }
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "ETag of an earlier answer",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "Short matching names known to many sources come first. With very common words not every product is compared",
+            "description": "Exact names first, then names that start with the words, then names that contain them side by side. With very common words not every product is compared",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SearchAnswer"
                 }
               }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Changes with the answer",
+                "schema": {
+                  "type": "string"
+                }
+              }
             }
+          },
+          "304": {
+            "$ref": "#/components/responses/NotModified"
           },
           "400": {
             "description": "The request is wrong",
@@ -145,6 +188,9 @@
                 }
               }
             }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           },
           "503": {
             "description": "Too many searches at once",
@@ -193,6 +239,9 @@
                 }
               }
             }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
         }
       }
@@ -247,6 +296,15 @@
                 "name,brand"
               ]
             }
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "ETag of an earlier answer",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -258,7 +316,18 @@
                   "$ref": "#/components/schemas/ProductPage"
                 }
               }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Changes with the answer",
+                "schema": {
+                  "type": "string"
+                }
+              }
             }
+          },
+          "304": {
+            "$ref": "#/components/responses/NotModified"
           },
           "400": {
             "description": "The request is wrong, for example the length or check digit of the barcode",
@@ -279,6 +348,9 @@
                 }
               }
             }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
         }
       }
@@ -296,9 +368,34 @@
                   "$ref": "#/components/schemas/Statistics"
                 }
               }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Changes with the answer",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "$ref": "#/components/responses/NotModified"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "parameters": [
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "ETag of an earlier answer",
+            "schema": {
+              "type": "string"
             }
           }
-        }
+        ]
       }
     }
   },
@@ -959,7 +1056,7 @@
           },
           "confidence": {
             "type": "string",
-            "description": "high: at least two independent origins agree on the name. low: only marketplaces know the product, the barcode is one that shops give out themselves, it is stamped on unrelated products, or the name is missing and no official register lists it. medium: everything else.",
+            "description": "high: at least two independent origins agree on the name. low: only marketplaces know the product, shops give out this barcode themselves, at least three origins know it but most name a different product, or it has no name and no official register lists it. medium: everything else.",
             "enum": [
               "high",
               "medium",
@@ -1502,6 +1599,22 @@
           "q",
           "products"
         ]
+      }
+    },
+    "responses": {
+      "NotModified": {
+        "description": "Nothing changed since the answer with the ETag sent as If-None-Match"
+      },
+      "TooManyRequests": {
+        "description": "More than 1,000 requests in 10 seconds. Comes from Cloudflare and has no JSON",
+        "headers": {
+          "Retry-After": {
+            "description": "Seconds to wait",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        }
       }
     }
   }

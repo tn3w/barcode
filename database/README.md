@@ -6,6 +6,7 @@ Merges facts into one small file of products, sorted by GTIN, and reads it.
 database merge <facts-directory> <shard> merged/<shard>.ndjson.zst   # for each of the 64 shards
 database build merged products.db
 database check products.db 3017620422003                             # reads everything
+database export products.db                                          # every product as a line of JSON
 database metadata products.db
 ```
 

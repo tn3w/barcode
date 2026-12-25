@@ -11,6 +11,7 @@ const FEWEST_PRODUCTS: usize = 10;
 const FEWEST_BRANCHES: usize = 3;
 const SHARE: f64 = 0.95;
 const NUMBER_IN_EXAMPLES: u64 = 6_901_234;
+const NUMBER_OF_MANY_SHOPS: u64 = 8_600_000;
 
 #[derive(Debug, PartialEq)]
 pub struct Prefix<Owner> {
@@ -34,7 +35,7 @@ fn is_invented(payload: u64) -> bool {
     let is_one_digit = start > 0 && start.is_multiple_of(111_111);
     is_one_digit
         || matches!(start, 12_345 | 123_456 | 987_654)
-        || payload / 100_000 == NUMBER_IN_EXAMPLES
+        || [NUMBER_IN_EXAMPLES, NUMBER_OF_MANY_SHOPS].contains(&(payload / 100_000))
 }
 
 pub fn find_prefixes<Owner: Clone + Eq + Hash>(
@@ -113,7 +114,7 @@ mod tests {
 
     #[test]
     fn invented_prefixes_have_no_owner() {
-        for code in ["1111111000076", "6901234005110", "1234561010003"] {
+        for code in ["1111111000076", "6901234005110", "8600000241964"] {
             assert_eq!(Gtin::parse(code).map(payload), Some(None), "{code}");
         }
         let pen = Gtin::parse("4006381333931").unwrap();

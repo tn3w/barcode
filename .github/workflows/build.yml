@@ -122,21 +122,21 @@ jobs:
         run: |
           mkdir release
           mv search.db release/
+          cp DOWNLOADS.md release/README.md
           if test -f companies.db; then mv companies.db release/; fi
           target/release/database metadata products.db > release/metadata.json
           split --bytes=256M --numeric-suffixes --suffix-length=3 \
             products.db release/products.db.
           ls -l products.db
           rm products.db
-          (cd release && sha256sum [cmps]* > SHA256SUMS)
+          (cd release && sha256sum [Rcmps]* > SHA256SUMS)
 
           tag="data-$(jq --raw-output .built release/metadata.json)"
           if gh release view "$tag" > /dev/null 2>&1; then
             gh release delete "$tag" --cleanup-tag --yes
           fi
           gh release create "$tag" release/* --title "$tag" \
-            --notes "Join the parts with \`cat products.db.* > products.db\`.
-          Open Database License 1.0, sources: see README.md."
+            --notes-file DOWNLOADS.md
 
       - uses: actions/upload-artifact@v7
         if: failure()
