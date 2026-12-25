@@ -6,8 +6,7 @@ use serde::Serialize;
 
 use crate::classifier::{Category, words};
 
-const UNITS: [(&str, f64, &str); 42] = [
-    ("mg", 0.001, "g"),
+const UNITS: [(&str, f64, &str); 41] = [
     ("g", 1.0, "g"),
     ("gr", 1.0, "g"),
     ("kg", 1000.0, "g"),
@@ -422,6 +421,10 @@ mod tests {
         assert_eq!(
             details("fb-1-3", "Café 1,5 kg").quantity,
             measure(1500.0, "g")
+        );
+        assert_eq!(
+            details("fb-1-3", "Idebenone 45 mg, 50 count").quantity,
+            None
         );
         assert_eq!(details("hg-15-1", "Couette 400 g/m²").quantity, None);
         assert_eq!(details("hg-3-64", "Lot de 4 coussins").pieces, Some(4));

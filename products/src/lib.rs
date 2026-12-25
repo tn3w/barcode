@@ -1,4 +1,5 @@
 mod clean;
+mod consistency;
 mod countries;
 mod fact;
 mod gtin;
@@ -7,6 +8,7 @@ mod placeholders;
 mod shards;
 
 pub use clean::{clean, round};
+pub use consistency::{contradicts_allergens, make_consistent};
 pub use countries::{IssuingCountry, issuing_country};
 pub use fact::{Fact, Field, Source};
 pub use gtin::{BarcodeType, Gtin};

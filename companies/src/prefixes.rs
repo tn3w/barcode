@@ -10,6 +10,7 @@ const DIGITS: u32 = 12;
 const FEWEST_PRODUCTS: usize = 10;
 const FEWEST_BRANCHES: usize = 3;
 const SHARE: f64 = 0.95;
+const NUMBER_IN_EXAMPLES: u64 = 6_901_234;
 
 #[derive(Debug, PartialEq)]
 pub struct Prefix<Owner> {
@@ -20,9 +21,20 @@ pub struct Prefix<Owner> {
 
 pub fn payload(gtin: Gtin) -> Option<u64> {
     let number = gtin.number();
-    let has_company_prefix =
-        number >= 100_000_000 && !gtin.is_store_internal() && !gtin.is_book();
-    has_company_prefix.then_some(number % 10_000_000_000_000 / 10)
+    let payload = number % 10_000_000_000_000 / 10;
+    let has_company_prefix = number >= 100_000_000
+        && !gtin.is_store_internal()
+        && !gtin.is_book()
+        && !is_invented(payload);
+    has_company_prefix.then_some(payload)
+}
+
+fn is_invented(payload: u64) -> bool {
+    let start = payload / 1_000_000;
+    let is_one_digit = start > 0 && start.is_multiple_of(111_111);
+    is_one_digit
+        || matches!(start, 12_345 | 123_456 | 987_654)
+        || payload / 100_000 == NUMBER_IN_EXAMPLES
 }
 
 pub fn find_prefixes<Owner: Clone + Eq + Hash>(
@@ -97,6 +109,15 @@ mod tests {
 
     fn prefixes(products: &[(u64, &'static str)]) -> Vec<Prefix<&'static str>> {
         find_prefixes(products.iter().map(|product| Ok(*product))).unwrap()
+    }
+
+    #[test]
+    fn invented_prefixes_have_no_owner() {
+        for code in ["1111111000076", "6901234005110", "1234561010003"] {
+            assert_eq!(Gtin::parse(code).map(payload), Some(None), "{code}");
+        }
+        let pen = Gtin::parse("4006381333931").unwrap();
+        assert_eq!(payload(pen), Some(400_638_133_393));
     }
 
     #[test]

@@ -11,6 +11,7 @@ pub use classifier::{
 };
 pub use rules::{Details, Measure};
 
+const LARGEST_QUANTITY: f64 = 60_000.0;
 const FOOD: &str = "fb";
 const UNRELIABLE: [&str; 2] = ["bi", "rc"];
 
@@ -41,6 +42,9 @@ pub fn derive(texts: Texts) -> Details {
             .or(details.pieces);
         details.quantity = Some(content.total);
     }
+    details.quantity = details
+        .quantity
+        .filter(|quantity| quantity.number <= LARGEST_QUANTITY);
     details.labels = wordings::labels(&[texts.name, texts.generic_name], is_food);
     if is_food {
         details.allergens = wordings::allergens(texts.ingredients);
@@ -77,6 +81,19 @@ mod tests {
                 ..Texts::default()
             };
             assert_eq!(derive(texts).category, None, "{name}");
+        }
+    }
+
+    #[test]
+    fn ignores_impossible_quantities() {
+        for (name, quantity) in [("Vin rouge 750l", ""), ("Vin rouge", "750 L")] {
+            let texts = Texts {
+                name,
+                quantity,
+                is_food: true,
+                ..Texts::default()
+            };
+            assert_eq!(derive(texts).quantity, None);
         }
     }
 

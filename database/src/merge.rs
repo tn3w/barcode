@@ -7,7 +7,7 @@ use std::path::Path;
 
 use anyhow::{Context, Result};
 use itertools::Itertools;
-use products::{Fact, Field, Source, read_shard};
+use products::{Fact, Field, Source, is_no_brand, make_consistent, read_shard};
 
 use crate::{Confidence, Product};
 
@@ -16,7 +16,7 @@ const MOST_COMPARED: usize = 50;
 const SHORTEST_NAME_WORD: usize = 4;
 const SHORTEST_COMPARED_BRAND: usize = 4;
 const LANGUAGES: &str = "aa ab ae af ak am an ar as av ay az ba be bg bh bi bm bn bo br \
-    bs ca ce ch co cr cs cu cv cy da de dv dz ee el en eo es et eu fa ff fi fj fo fr fy \
+    bs ca ce co cr cs cu cv cy da de dv dz ee el en eo es et eu fa ff fi fj fo fr fy \
     ga gd gl gn gu gv ha he hi ho hr ht hu hy hz ia id ie ig ii ik io is it iu ja jv ka \
     kg ki kj kk kl km kn ko kr ks ku kv kw ky la lb lg li ln lo lt lu lv mg mh mi mk ml \
     mn mr ms mt my na nb nd ne ng nl nn no nr nv ny oc oj om or os pa pi pl ps pt qu rm \
@@ -101,6 +101,7 @@ pub fn merge_product(facts: &[Fact]) -> Product {
     if let Some(language) = name.as_ref().and_then(|name| language_of(name, facts)) {
         fields.insert(Field::Language, language);
     }
+    make_consistent(&mut fields);
     drop_repeated_model(&mut fields);
     move_size_out_of_model(&mut fields);
     fields.remove(&Field::FirstMonth);
@@ -268,6 +269,7 @@ fn is_kept(field: Field, text: &str) -> bool {
     match field {
         Field::Image => is_short_image(text),
         Field::Language => language_code(text).is_some(),
+        Field::Brand | Field::Manufacturer => !is_no_brand(text),
         _ => !text.is_empty(),
     }
 }

@@ -17,6 +17,7 @@ use crate::taxonomy::{Taxonomy, hyphenate, plain_name};
 
 const PROJECTS: [&str; 4] = ["food", "beauty", "products", "petfood"];
 const ENGLISH: &str = "en";
+const UNKNOWN: &str = "en:unknown";
 const LARGEST_UNREADABLE_SHARE: f64 = 0.001;
 const MAIN_NUTRIENTS: [(Field, &str); 8] = [
     (Field::EnergyKcal, "energy-kcal"),
@@ -373,8 +374,13 @@ fn generic_name(entry: &Entry) -> String {
     text(&entry.generic_name.clone().filter(|_| is_new))
 }
 
-fn category(entry: &Entry, taxonomy: &Taxonomy) -> String {
+fn categories(entry: &Entry) -> impl Iterator<Item = &String> + Clone {
     let tags = entry.categories_tags.iter().flatten().rev();
+    tags.filter(|tag| !tag.contains("products-sold-in-the"))
+}
+
+fn category(entry: &Entry, taxonomy: &Taxonomy) -> String {
+    let tags = categories(entry);
     let known = tags.clone().find_map(|tag| taxonomy.name(tag));
     let last = tags.clone().next().map(|tag| plain_name(tag));
     let name = known.map(str::to_owned).or(last);
@@ -383,8 +389,7 @@ fn category(entry: &Entry, taxonomy: &Taxonomy) -> String {
 }
 
 fn category_id(entry: &Entry, taxonomy: &Taxonomy) -> String {
-    let tags = entry.categories_tags.iter().flatten().rev();
-    let mut known = tags.filter_map(|tag| taxonomy.find(tag));
+    let mut known = categories(entry).filter_map(|tag| taxonomy.find(tag));
     known.next().unwrap_or_default().to_owned()
 }
 
@@ -408,9 +413,9 @@ fn origin(entry: &Entry, taxonomies: &Taxonomies) -> String {
 
 fn countries(entry: &Entry, taxonomy: &Taxonomy) -> String {
     join(&entry.countries_tags, |tag| {
-        let code = taxonomy.find(tag)?;
-        let code = if code == "uk" { "gb" } else { code };
-        (code.len() == 2).then(|| code.to_uppercase())
+        let code = taxonomy.find(tag)?.to_uppercase();
+        let code = if code == "UK" { "GB".into() } else { code };
+        (code.len() == 2).then_some(code)
     })
 }
 
@@ -476,7 +481,8 @@ fn packaging(
     });
     join(&Some(words.collect()), |word| {
         let is_word = word.chars().count() >= SHORTEST_PACKAGING_WORD;
-        Some(taxonomy.find(word).filter(|_| is_word)?.into())
+        let identifier = taxonomy.find(word).filter(|_| is_word)?;
+        (identifier != UNKNOWN).then(|| identifier.into())
     })
 }
 
@@ -485,6 +491,7 @@ fn allergen(tag: &str, taxonomy: &Taxonomy) -> Option<String> {
     let name = remove_language(&tag);
     let is_word = name.len() > 1
         && name != "none"
+        && tag != UNKNOWN
         && name.starts_with(char::is_alphabetic)
         && name
             .chars()
@@ -555,7 +562,9 @@ mod tests {
         "en:milk":{"name":{"en":"Milk","fr":"Lait"}},
         "en:teas":{"name":{"en":"Teas"}},
         "en:glass":{"name":{"en":"Glass","fr":"Verre"}},
-        "en:south-africa":{"name":{"en":"South Africa"},"country_code_2":{"en":"ZA"}}}"#;
+        "en:south-africa":{"name":{"en":"South Africa"},"country_code_2":{"en":"ZA"}},
+        "en:united-kingdom":{"name":{},"country_code_2":{"en":"UK"}},
+        "en:unknown":{"name":{"en":"Unknown"}}}"#;
 
     const SHAPES: &str = r#"{"en:jar":{"name":{"en":"Jar"}}}"#;
 
@@ -585,11 +594,13 @@ mod tests {
         let fact = read(
             r#"{"code":"00001373","last_modified_t":1797502058,"created_t":1489061370,"lang":"en",
             "product_name":"Rooibos","generic_name":"Rooibos","brands":"Tetley, Other",
-            "categories_tags":["en:beverages","en:teas","de:Tee von hier"],
+            "categories_tags":["en:beverages","en:teas","de:Tee von hier",
+                "en:products-sold-in-the-1990s"],
             "origins_tags":["en:south-africa","fr:cap-nord"],"nova_group":1,
             "labels_tags":["en:no-gluten","de:Bio","fr:Point vert"],
-            "countries_tags":["en:south-africa"],"nutriscore_score":0,
-            "packagings":[{"shape":"en:jar","material":"en:glass"}],
+            "countries_tags":["en:south-africa","en:united-kingdom"],"nutriscore_score":0,
+            "packagings":[{"shape":"en:jar","material":"en:glass"},
+                {"material":"unknown"}],
             "packaging_tags":["fr:pot-en-verre","en:fresh"],
             "images":{"selected":{"front":{"en":{"rev":"17"}}}}}"#,
         );
@@ -606,7 +617,7 @@ mod tests {
                 (Field::Origin, "South Africa, cap nord"),
                 (Field::NovaGroup, "1"),
                 (Field::Labels, "en:no-gluten en:organic"),
-                (Field::Countries, "ZA"),
+                (Field::Countries, "ZA GB"),
                 (Field::NutriScorePoints, "0"),
                 (Field::PackagingShapes, "en:jar"),
                 (Field::PackagingMaterials, "en:glass"),
@@ -663,7 +674,7 @@ mod tests {
             r#"{"code":"4006381333931","product_name":"Brot",
             "additives_tags":["en:e322","en:e322i","en:e14xx","en:e330"],
             "emb_codes_tags":["fr-56-094-004-ce","fsc-c014047","emb-35068j","other"],
-            "allergens_tags":["lait","none","fr:Avoine","fr:orge-|[{","--"],
+            "allergens_tags":["lait","none","en:unknown","fr:Avoine","fr:orge-|[{","--"],
             "ingredients_analysis_tags":["en:palm-oil-free","en:vegan-status-unknown"],
             "periods_after_opening_tags":["en:12-months"]}"#,
         );

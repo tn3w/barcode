@@ -17,6 +17,34 @@ use crate::survey::{HOME_SHARE, Occurrence, Survey};
 use crate::wikidata::Wikidata;
 
 const COMPRESSION: i32 = 19;
+const OWNED_BY_REGION: [&str; 15] = [
+    "7 up",
+    "7up",
+    "budweiser",
+    "cadbury",
+    "canada dry",
+    "corona",
+    "dr pepper",
+    "kit kat",
+    "kitkat",
+    "merck",
+    "pepsodent",
+    "persil",
+    "philadelphia",
+    "schweppes",
+    "surf",
+];
+const FOREIGN_TO_MUSIC: [&str; 9] = [
+    "automotive",
+    "electricity",
+    "estate",
+    "food",
+    "petroleum",
+    "semiconductor",
+    "software",
+    "telephony",
+    "textile",
+];
 
 #[derive(Default)]
 struct Directory {
@@ -62,10 +90,16 @@ pub fn build(database: &Database, output: &Path) -> Result<()> {
         }
     }
     for (name, occurrence) in &survey.brands {
+        if OWNED_BY_REGION.contains(&name.as_str()) {
+            continue;
+        }
         let known = wikidata
             .find(name, occurrence, namesakes(name))
             .map(|company| with_register(company, occurrence, &registers));
-        if let Some(company) = known.or_else(|| from_registers(name, occurrence)) {
+        let company = known.or_else(|| from_registers(name, occurrence));
+        let is_plausible =
+            |company: &Company| !occurrence.is_music() || !is_foreign_to_music(company);
+        if let Some(company) = company.filter(is_plausible) {
             brands.insert(name.as_str().into(), directory.add(company));
         }
     }
@@ -126,6 +160,13 @@ fn with_register(
         lei: None,
         ..company.clone()
     }
+}
+
+fn is_foreign_to_music(company: &Company) -> bool {
+    let industry = company.industry.as_deref().unwrap_or_default();
+    FOREIGN_TO_MUSIC
+        .iter()
+        .any(|foreign| industry.contains(foreign))
 }
 
 fn owner(

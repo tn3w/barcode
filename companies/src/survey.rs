@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use anyhow::Result;
 use database::Database;
-use products::{Field, issuing_country};
+use products::{Field, Source, issuing_country};
 
 use crate::names::{is_brand, normalize};
 
@@ -18,6 +18,7 @@ pub struct Survey {
 #[derive(Default)]
 pub struct Occurrence {
     products: u32,
+    on_music: u32,
     by_other_manufacturers: u32,
     countries: HashMap<&'static str, u32>,
 }
@@ -46,6 +47,10 @@ impl Survey {
                     .is_some_and(|name| !name.contains(brand));
                 let occurrence = survey.brands.entry(brand.clone()).or_default();
                 occurrence.count(country);
+                let is_music = [Source::Discogs, Source::Musicbrainz]
+                    .iter()
+                    .any(|source| product.sources.contains(source));
+                occurrence.on_music += u32::from(is_music);
                 occurrence.by_other_manufacturers += u32::from(is_other);
             }
             if let Some(manufacturer) = manufacturer {
@@ -77,6 +82,10 @@ impl Occurrence {
 
     pub fn has_other_manufacturers(&self) -> bool {
         f64::from(self.by_other_manufacturers) >= f64::from(self.products) * OTHER_SHARE
+    }
+
+    pub fn is_music(&self) -> bool {
+        self.on_music * 2 > self.products
     }
 
     pub fn products(&self) -> u32 {
