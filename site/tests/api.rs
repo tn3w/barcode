@@ -303,7 +303,7 @@ async fn prefix_has_pages() {
 async fn answers_have_only_the_wanted_fields() {
     let (_directory, store) = store("Stift");
     let wanted = json!({"gtin": PEN, "name": "Stift", "countries": ["DE", "AT"]});
-    let path = "/api/gtin/4006381-333931?fields=name,countries";
+    let path = "/api/gtin/4006381-333931?fields=name,countries&check=1";
     let (_, _, body) = get(&store, path).await;
     assert_eq!(assert_described("Product", &body), wanted);
 

@@ -168,7 +168,6 @@ struct Page {
 }
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct Selection {
     fields: Option<String>,
 }
