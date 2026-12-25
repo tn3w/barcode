@@ -4,7 +4,7 @@
     "title": "Barcode",
     "version": "1.0.0",
     "summary": "What is behind a barcode?",
-    "description": "Products by GTIN (EAN, UPC). No key. Fields without a known value are left out. Name licence and sources when you use the data, see /api/stats. 1,000 requests in 10 seconds are allowed for each address, above that the answer is 429 with Retry-After. Answers have an ETag: send it as If-None-Match and get 304 if nothing changed. The whole database is at https://barcode.tn3w.dev/downloads/. Wrong data: https://github.com/tn3w/barcode/issues. Status: https://status.tn3w.dev/",
+    "description": "Products by GTIN (EAN, UPC). No key. Fields without a known value are left out. Name licence and sources when you use the data, see /api/stats. 1,000 requests in 10 seconds are allowed for each address, above that the answer is 429 with Retry-After. Answers have an ETag: send it as If-None-Match and get 304 if nothing changed. The whole database is at https://barcode.tn3w.dev/downloads/. Postman: [every request, ready to run](https://www.postman.com/tn3w-dev/tn3w/collection/60993900-3848afff-9c11-4ed8-ae71-d7b7f147e2d8). Wrong data: https://github.com/tn3w/barcode/issues. Status: https://status.tn3w.dev/",
     "license": {
       "name": "Open Database License 1.0",
       "url": "https://opendatacommons.org/licenses/odbl/1-0/"

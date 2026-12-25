@@ -13,6 +13,8 @@ Every page is markdown with `Accept: text/markdown`, such as `https://barcode.tn
 ## API
 
 - [OpenAPI](https://barcode.tn3w.dev/openapi.json): every request and the full schema of the answers
+- [Postman collection](https://www.postman.com/tn3w-dev/tn3w/collection/60993900-3848afff-9c11-4ed8-ae71-d7b7f147e2d8):
+  every request, ready to run
 - [Documentation](https://barcode.tn3w.dev/docs): the same for people
 - [MCP server](https://barcode.tn3w.dev/mcp): streamable HTTP, no login, tools `look_up_barcodes` and
   `search_products`
