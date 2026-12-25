@@ -1,0 +1,244 @@
+{
+  "info": {
+    "_postman_id": "3848afff-9c11-4ed8-ae71-d7b7f147e2d8",
+    "name": "Barcode and Product Lookup",
+    "description": "Products by barcode (GTIN, EAN, UPC): 138 million with name, brand, company, category, ingredients and nutrition. Free, without a key and open to every website (CORS).\n\n**Limit:** 1,000 requests in 10 seconds per address, above that 429 for 10 seconds. Answers have an `ETag`: send it as `If-None-Match` and get 304 if nothing changed.\n\n**Fields** without a known value are left out. `fields` picks parts of an answer, `gtin` is always there. Read `confidence` before relying on an answer.\n\n**Errors** are JSON with a stable code in `error` and the reason in `detail`, only the 429 of the limit is plain text.\n\n**Licence:** [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Name the licence and the sources when you use the data, both are in `/api/stats`.\n\n**Whole database:** [downloads](https://barcode.tn3w.dev/downloads/). **Documentation:** [barcode.tn3w.dev/docs](https://barcode.tn3w.dev/docs). **Wrong data?** [Report it](https://github.com/tn3w/barcode/issues). **Status:** [uptime, response times and traffic](https://status.tn3w.dev/).\n\n**For agents:** MCP server at `https://barcode.tn3w.dev/mcp`, instructions at [llms.txt](https://barcode.tn3w.dev/llms.txt).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "id": "61373a23-27f4-44a7-8421-b1647159d0a0",
+      "name": "Look up a barcode",
+      "request": {
+        "method": "GET",
+        "description": "Everything known about one product. 404 if the barcode is valid but unknown, 400 if it is no barcode.",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "gtin",
+            ":barcode"
+          ],
+          "query": [
+            {
+              "key": "fields",
+              "value": "name,brand",
+              "description": {
+                "content": "Names of the wanted fields, separated by commas. gtin is always there.",
+                "type": "text/plain"
+              },
+              "disabled": true
+            }
+          ],
+          "variable": [
+            {
+              "key": "barcode",
+              "value": "3017620422003",
+              "description": {
+                "content": "(Required) GTIN-8, UPC-A, UPC-E, EAN-13 or GTIN-14, also with spaces or hyphens",
+                "type": "text/plain"
+              }
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "id": "804193f0-7867-43a8-9dd9-71519b4c3bae",
+      "name": "Search products by words",
+      "request": {
+        "method": "GET",
+        "description": "Finds products by words of their name or brand, the best match first.",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "search"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": "red bull 250 ml",
+              "description": {
+                "content": "(Required) Words of the name or brand, all must occur, or a barcode. Case, accents, hyphens and apostrophes do not matter. Quantities are compared in the same unit: 0.5 l finds 500ml.",
+                "type": "text/plain"
+              }
+            },
+            {
+              "key": "limit",
+              "value": "20",
+              "description": {
+                "content": "Number of products. There are no further pages: add a word to find others.",
+                "type": "text/plain"
+              },
+              "disabled": true
+            },
+            {
+              "key": "fields",
+              "value": "name,brand",
+              "description": {
+                "content": "Names of the wanted fields, separated by commas. gtin is always there.",
+                "type": "text/plain"
+              },
+              "disabled": true
+            }
+          ],
+          "variable": []
+        }
+      },
+      "response": []
+    },
+    {
+      "id": "9744839e-a456-4df9-9562-a6e363640c9b",
+      "name": "Look up up to 100 barcodes",
+      "request": {
+        "method": "POST",
+        "description": "Several products with one request. `fields` picks the wanted fields, all if it is missing.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "batch"
+          ],
+          "query": [],
+          "variable": []
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"barcodes\": [\n    \"3017620422003\",\n    \"4006381333931\"\n  ],\n  \"fields\": [\n    \"name\",\n    \"brand\"\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "id": "dcd43724-4d61-4035-b054-a2a107c6ea16",
+      "name": "All products of a company prefix",
+      "request": {
+        "method": "GET",
+        "description": "Products whose barcode starts with these digits, sorted by barcode. `next_cursor` leads to the next page.",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "prefix",
+            ":digits"
+          ],
+          "query": [
+            {
+              "key": "cursor",
+              "value": "4006381100632",
+              "description": {
+                "content": "next_cursor of the page before",
+                "type": "text/plain"
+              },
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "20",
+              "description": {
+                "content": "Products per page",
+                "type": "text/plain"
+              },
+              "disabled": true
+            },
+            {
+              "key": "fields",
+              "value": "name,brand",
+              "description": {
+                "content": "Names of the wanted fields, separated by commas. gtin is always there.",
+                "type": "text/plain"
+              },
+              "disabled": true
+            }
+          ],
+          "variable": [
+            {
+              "key": "digits",
+              "value": "4006381",
+              "description": {
+                "content": "(Required) The first 7 to 13 digits of the barcode with 13 digits. A UPC starts with a zero there.",
+                "type": "text/plain"
+              }
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "id": "93595b3f-7f64-44e0-bc91-df3e1cfc79f9",
+      "name": "Size, date, licence and sources",
+      "request": {
+        "method": "GET",
+        "description": "How many products there are, when the database was built, and the sources to name when you use the data.",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "stats"
+          ],
+          "query": [],
+          "variable": []
+        }
+      },
+      "response": []
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://barcode.tn3w.dev"
+    }
+  ]
+}

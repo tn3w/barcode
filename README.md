@@ -16,6 +16,11 @@ What is behind a barcode? An open database of products by GTIN (EAN, UPC), built
 The finished files are at [barcode.tn3w.dev/downloads](https://barcode.tn3w.dev/downloads/),
 [DOWNLOADS.md](DOWNLOADS.md) explains them.
 
+The [API](https://barcode.tn3w.dev/docs) needs no key. Every request, also as
+[postman.json](postman.json) to import:
+
+[![Run in Postman](https://run.pstmn.io/button.svg)](https://god.gw.postman.com/run-collection/60993900-3848afff-9c11-4ed8-ae71-d7b7f147e2d8?action=collection%2Ffork&source=rip_markdown&collection-url=entityId%3D60993900-3848afff-9c11-4ed8-ae71-d7b7f147e2d8%26entityType%3Dcollection%26workspaceId%3D61ef819d-90b0-44c4-b83b-412733065f77)
+
 Every source writes facts to `<directory>/<shard>/<name>.ndjson.zst`. `database` merges the 64
 shards one by one, so no step needs all data in memory or on disk. GitHub Actions does all heavy
 work and publishes the finished file as a release.
