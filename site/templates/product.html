@@ -2,10 +2,10 @@
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
 <h1>{{ title }}</h1>
-<table>
+<ul>
 {% for (name, value) in rows %}
-<tr><th>{{ name }}</th><td>{{ value }}</td></tr>
+<li><b>{{ name }}:</b> {{ value }}</li>
 {% endfor %}
-</table>
+</ul>
 <p>The issuing country is where the barcode was registered, not where the product was made.</p>
 {% endblock %}

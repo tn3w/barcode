@@ -311,6 +311,30 @@ async fn pages_escape_data() {
 }
 
 #[tokio::test]
+async fn pages_are_markdown_if_asked_for() {
+    let (_directory, store) = store("Pen <b>|</b>");
+    for path in ["/", "/4006381333931", "/123"] {
+        let request = Request::get(path).header("accept", "text/markdown");
+        let request = request.body(Body::empty()).unwrap();
+        let response = router(store.clone()).oneshot(request).await.unwrap();
+        let kind = &response.headers()["content-type"];
+        assert_eq!(kind, "text/markdown; charset=utf-8");
+
+        let body = to_bytes(response.into_body(), 1 << 20).await.unwrap();
+        let body = String::from_utf8(body.to_vec()).unwrap();
+        assert!(body.starts_with("# "), "{body}");
+        assert!(!body.contains("](/"), "{body}");
+        assert_eq!(
+            body.contains("**gtin:** 4006381333931"),
+            path == "/4006381333931"
+        );
+    }
+
+    let (_, _, page) = get(&store, "/").await;
+    assert!(page.starts_with("<!doctype html>"));
+}
+
+#[tokio::test]
 async fn finds_the_product_in_an_unknown_case() {
     let (_directory, store) = store("Stift");
     let (status, _, body) = get(&store, "/api/gtin/14006381333938").await;

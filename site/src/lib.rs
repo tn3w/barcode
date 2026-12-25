@@ -1,6 +1,7 @@
 mod answer;
 mod barcode;
 mod failure;
+mod markdown;
 mod pages;
 mod store;
 
@@ -10,7 +11,7 @@ use axum::extract::rejection::{JsonRejection, QueryRejection};
 use axum::extract::{DefaultBodyLimit, Path, Query, State};
 use axum::http::HeaderValue;
 use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE};
-use axum::middleware::map_response;
+use axum::middleware::{from_fn, map_response};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
@@ -39,6 +40,7 @@ pub fn router(store: Arc<Store>) -> Router {
         .route("/api/stats", get(statistics))
         .route("/openapi.json", get(description))
         .layer(map_response(add_cache))
+        .layer(from_fn(markdown::answer))
         .route("/api/batch", post(batch))
         .layer(DefaultBodyLimit::max(LARGEST_REQUEST))
         .fallback(async || Failure::missing("unknown_page", "This page does not exist."))
