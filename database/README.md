@@ -9,6 +9,8 @@ database check products.db 3017620422003                             # reads eve
 database metadata products.db
 ```
 
+If there is no `products.db`, its parts `products.db.000`, `products.db.001`, … are read instead.
+
 ## Merging
 
 For each field, the value that most independent origins (websites, or datasets without a website)

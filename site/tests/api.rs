@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 use std::fs;
+use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -105,8 +106,18 @@ fn open(directory: &Path) -> Arc<Store> {
             "prefixes": [],
         }),
     );
-    let paths = FILES.map(|file| directory.join(file));
-    Store::open(paths.each_ref().map(PathBuf::as_path)).unwrap()
+    Store::open(&publish(directory)).unwrap()
+}
+
+fn publish(directory: &Path) -> PathBuf {
+    let release = TempDir::new_in(directory).unwrap().keep();
+    for file in FILES {
+        fs::copy(directory.join(file), release.join(file)).unwrap();
+    }
+    let (next, current) = (directory.join("next"), directory.join("current"));
+    symlink(release, &next).unwrap();
+    fs::rename(next, &current).unwrap();
+    current
 }
 
 async fn ask(store: &Arc<Store>, request: Request<Body>) -> (u16, String, String) {
@@ -518,6 +529,7 @@ async fn names_the_company() {
         "prefixes": [[400_638_100_000_u64, 400_638_199_999_u64, 0]],
     });
     let ask = async || {
+        publish(directory.path());
         store.refresh().unwrap();
         let (_, _, body) = get(&store, &format!("/api/gtin/{PEN}")).await;
         assert_described("Product", &body)
@@ -543,6 +555,7 @@ async fn names_the_company() {
 async fn new_file_is_used_and_damaged_file_is_ignored() {
     let (directory, store) = store("Old");
     write_database(directory.path(), "New");
+    publish(directory.path());
     store.refresh().unwrap();
     let (_, _, body) = get(&store, &format!("/api/gtin/{PEN}")).await;
     assert!(body.contains("New"));
@@ -550,6 +563,7 @@ async fn new_file_is_used_and_damaged_file_is_ignored() {
     let damaged = directory.path().join("damaged.db");
     fs::write(&damaged, "damaged").unwrap();
     fs::rename(damaged, directory.path().join("products.db")).unwrap();
+    publish(directory.path());
     assert!(store.refresh().is_err());
     assert_eq!(get(&store, &format!("/api/gtin/{PEN}")).await.0, 200);
 }

@@ -1,4 +1,3 @@
-use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, PoisonError, RwLock};
 use std::time::Duration;
@@ -21,7 +20,7 @@ const SEARCHES_AT_ONCE: usize = 2;
 const LONGEST_WAIT: Duration = Duration::from_secs(5);
 
 pub struct Store {
-    paths: [PathBuf; 3],
+    directory: PathBuf,
     current: RwLock<Current>,
     lookups: Semaphore,
     searches: Semaphore,
@@ -36,22 +35,14 @@ pub struct Data {
 #[derive(Clone)]
 struct Current {
     data: Arc<Data>,
-    versions: [Version; 3],
-}
-
-#[derive(Clone, PartialEq)]
-struct Version {
-    inode: u64,
-    modified: i64,
-    size: u64,
+    directory: PathBuf,
 }
 
 impl Store {
-    pub fn open(paths: [&Path; 3]) -> Result<Arc<Self>> {
-        let paths = paths.map(Path::to_owned);
+    pub fn open(directory: &Path) -> Result<Arc<Self>> {
         Ok(Arc::new(Self {
-            current: RwLock::new(Current::open(&paths)?),
-            paths,
+            current: RwLock::new(Current::open(directory)?),
+            directory: directory.into(),
             lookups: Semaphore::new(LOOKUPS_AT_ONCE),
             searches: Semaphore::new(SEARCHES_AT_ONCE),
         }))
@@ -100,11 +91,11 @@ impl Store {
     }
 
     pub fn refresh(&self) -> Result<()> {
-        if versions(&self.paths)? == self.current().versions {
+        if self.directory.canonicalize()? == self.current().directory {
             return Ok(());
         }
 
-        let newest = Current::open(&self.paths)?;
+        let newest = Current::open(&self.directory)?;
         *self.current.write().unwrap_or_else(PoisonError::into_inner) = newest;
         Ok(())
     }
@@ -116,38 +107,20 @@ impl Store {
 }
 
 impl Current {
-    fn open(paths: &[PathBuf; 3]) -> Result<Self> {
-        let versions = versions(paths)?;
-        let [database, companies, search] = paths;
-        let database = Database::open(database).context("database is not readable")?;
+    fn open(directory: &Path) -> Result<Self> {
+        let directory = directory.canonicalize()?;
+        let database = Database::open(&directory.join("products.db"))
+            .context("products.db is not readable")?;
         let data = Data {
-            search: Index::open(search, &database).context("index is not readable")?,
-            companies: Companies::open(companies)
-                .context("companies are not readable")?,
+            search: Index::open(&directory.join("search.db"), &database)
+                .context("search.db is not readable")?,
+            companies: Companies::open(&directory.join("companies.db"))
+                .context("companies.db is not readable")?,
             database,
         };
         Ok(Self {
             data: Arc::new(data),
-            versions,
-        })
-    }
-}
-
-fn versions([database, companies, search]: &[PathBuf; 3]) -> Result<[Version; 3]> {
-    Ok([
-        Version::of(database)?,
-        Version::of(companies)?,
-        Version::of(search)?,
-    ])
-}
-
-impl Version {
-    fn of(path: &Path) -> Result<Self> {
-        let metadata = path.metadata()?;
-        Ok(Self {
-            inode: metadata.ino(),
-            modified: metadata.mtime(),
-            size: metadata.len(),
+            directory,
         })
     }
 }

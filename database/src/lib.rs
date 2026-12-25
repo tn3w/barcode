@@ -1,6 +1,7 @@
 mod block;
 mod build;
 mod merge;
+mod parts;
 mod product;
 mod reader;
 

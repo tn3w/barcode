@@ -1,6 +1,5 @@
 use std::fs::File;
 use std::io::{BufRead, BufReader};
-use std::os::unix::fs::FileExt;
 use std::path::Path;
 
 use anyhow::{Context, Result, ensure};
@@ -12,11 +11,11 @@ use crate::block::{
     Block, FOOTER_LENGTH, LARGEST_BLOCK, LARGEST_SECTION, MAGIC, Texts, payload,
     read_varint,
 };
+use crate::parts::Parts;
 use crate::{Metadata, Product};
 
 pub struct Database {
-    file: File,
-    size: u64,
+    file: Parts,
     dictionary: DecoderDictionary<'static>,
     index: Vec<BlockPosition>,
     metadata: Metadata,
@@ -30,14 +29,14 @@ struct BlockPosition {
 
 impl Database {
     pub fn open(path: &Path) -> Result<Self> {
-        let file = File::open(path)?;
-        let size = file.metadata()?.len();
-        let footer_start = size
+        let file = Parts::open(path)?;
+        let footer_start = file
+            .size()
             .checked_sub(FOOTER_LENGTH as u64)
             .context("file is too short")?;
-        ensure!(read(&file, 0, MAGIC.len())? == MAGIC, "wrong file type");
+        ensure!(file.read(0, MAGIC.len())? == MAGIC, "wrong file type");
 
-        let footer = read(&file, footer_start, FOOTER_LENGTH)?;
+        let footer = file.read(footer_start, FOOTER_LENGTH)?;
         let (lengths, magic) = footer.as_chunks::<8>();
         ensure!(
             magic.is_empty() && lengths[3] == *MAGIC,
@@ -59,7 +58,6 @@ impl Database {
 
         Ok(Self {
             file,
-            size,
             dictionary: DecoderDictionary::copy(&dictionary),
             index: read_index(&index, dictionary_start)?,
             metadata,
@@ -102,7 +100,7 @@ impl Database {
     }
 
     pub fn size(&self) -> u64 {
-        self.size
+        self.file.size()
     }
 
     pub fn read_texts(
@@ -154,7 +152,7 @@ impl Database {
     }
 
     fn read_block(&self, position: &BlockPosition) -> Result<Vec<u8>> {
-        let compressed = read(&self.file, position.offset, position.length)?;
+        let compressed = self.file.read(position.offset, position.length)?;
         let mut decompressor = Decompressor::with_prepared_dictionary(&self.dictionary)?;
         let block = decompressor.decompress(&compressed, LARGEST_BLOCK);
         block.context("block is damaged")
@@ -189,18 +187,12 @@ fn before(end: u64, length: u64) -> Result<u64> {
     end.checked_sub(length).context("file is too short")
 }
 
-fn read_section(file: &File, offset: u64, length: u64) -> Result<Vec<u8>> {
-    let compressed = read(file, offset, length as usize)?;
+fn read_section(file: &Parts, offset: u64, length: u64) -> Result<Vec<u8>> {
+    let compressed = file.read(offset, length as usize)?;
     let section = zstd::bulk::decompress(&compressed, LARGEST_SECTION);
     let mut section = section.context("section is damaged")?;
     section.shrink_to_fit();
     Ok(section)
-}
-
-fn read(file: &File, offset: u64, length: usize) -> Result<Vec<u8>> {
-    let mut bytes = vec![0; length];
-    file.read_exact_at(&mut bytes, offset)?;
-    Ok(bytes)
 }
 
 pub fn merged_products(path: &Path) -> Result<impl Iterator<Item = Result<Product>>> {

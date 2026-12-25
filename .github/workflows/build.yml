@@ -124,12 +124,11 @@ jobs:
           mv search.db release/
           if test -f companies.db; then mv companies.db release/; fi
           target/release/database metadata products.db > release/metadata.json
-          sha256sum products.db > release/SHA256SUMS
-          split --bytes=1900M --numeric-suffixes --suffix-length=3 \
+          split --bytes=256M --numeric-suffixes --suffix-length=3 \
             products.db release/products.db.
           ls -l products.db
           rm products.db
-          (cd release && sha256sum [cmps]* >> SHA256SUMS)
+          (cd release && sha256sum [cmps]* > SHA256SUMS)
 
           tag="data-$(jq --raw-output .built release/metadata.json)"
           if gh release view "$tag" > /dev/null 2>&1; then

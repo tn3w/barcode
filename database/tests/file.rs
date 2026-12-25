@@ -80,6 +80,23 @@ fn file_returns_every_product() {
 }
 
 #[test]
+fn file_may_be_in_parts() {
+    let directory = TempDir::new().unwrap();
+    let bytes = fs::read(build_file(directory.path())).unwrap();
+    let path = directory.path().join("parts.db");
+    for (part, bytes) in bytes.chunks(bytes.len() / 9).enumerate() {
+        fs::write(path.with_added_extension(format!("{part:03}")), bytes).unwrap();
+    }
+
+    let database = Database::open(&path).unwrap();
+    database.check().unwrap();
+    assert_eq!(database.size(), bytes.len() as u64);
+
+    fs::remove_file(directory.path().join("parts.db.004")).unwrap();
+    assert!(Database::open(&path).is_err());
+}
+
+#[test]
 fn damaged_files_are_errors() {
     let directory = TempDir::new().unwrap();
     let bytes = fs::read(build_file(directory.path())).unwrap();

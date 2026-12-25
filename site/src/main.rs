@@ -9,11 +9,11 @@ use tokio::signal::unix::{SignalKind, signal};
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<()> {
     let arguments: Vec<String> = env::args().skip(1).collect();
-    let [database, companies, search, address] = arguments.as_slice() else {
-        bail!("usage: site <database> <companies> <search-index> <address>:<port>");
+    let [directory, address] = arguments.as_slice() else {
+        bail!("usage: site <directory> <address>:<port>");
     };
 
-    let store = Store::open([database, companies, search].map(Path::new))?;
+    let store = Store::open(Path::new(directory))?;
     tokio::spawn(store.clone().follow_files());
 
     let mut stop = signal(SignalKind::terminate())?;

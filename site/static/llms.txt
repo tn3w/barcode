@@ -22,7 +22,7 @@ Every page is markdown with `Accept: text/markdown`, such as `https://barcode.tn
 
 ## Data
 
-- [Whole database](https://github.com/tn3w/barcode/releases): one file, with the program that reads it
+- [Whole database](https://barcode.tn3w.dev/downloads/): join the parts with `cat products.db.* > products.db`
 - [Sources and licence](https://barcode.tn3w.dev/api/stats): Open Database License, name the sources
 - [Report wrong data](https://github.com/tn3w/barcode/issues)
 - [Status](https://status.tn3w.dev/): uptime, response times and traffic, with an API and MCP server
