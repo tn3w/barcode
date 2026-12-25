@@ -26,3 +26,4 @@ Use the free API at https://barcode.tn3w.dev. It needs no key. With MCP, use the
   never decide about health with this data.
 - 404 means the product is unknown, 400 that the barcode is wrong. `error` says which.
 - Books are not here: use https://shlf.bid.
+- If requests fail, https://status.tn3w.dev/api/status says whether the service is down.
