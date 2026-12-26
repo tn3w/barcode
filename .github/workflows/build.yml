@@ -35,6 +35,8 @@ jobs:
       RUNS: ${{ inputs.runs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: cargo build --release --locked --package database
 
       - name: Collect the facts of 8 shards
@@ -86,8 +88,12 @@ jobs:
     timeout-minutes: 350
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: >
           cargo build --release --locked
           --package database --package companies --package search
@@ -118,7 +124,7 @@ jobs:
           target/release/companies products.db companies.new
           mv companies.new companies.db
 
-      - name: Publish
+      - name: Collect the files
         run: |
           mkdir release
           mv search.db release/
@@ -131,9 +137,15 @@ jobs:
           rm products.db
           (cd release && sha256sum [Rcmps]* > SHA256SUMS)
 
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: release/SHA256SUMS
+
+      - name: Publish
+        run: |
           tag="data-$(jq --raw-output .built release/metadata.json)"
           if gh release view "$tag" > /dev/null 2>&1; then
-            gh release delete "$tag" --cleanup-tag --yes
+            tag="$tag.$(date --utc +%H%M)"
           fi
           gh release create "$tag" release/* --title "$tag" \
             --notes-file DOWNLOADS.md

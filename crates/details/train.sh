@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 
 taxonomy=https://raw.githubusercontent.com/Shopify/product-taxonomy/v2026-11/dist
 languages="bg-BG cs da de el en es fi fr hr-HR hu it nb nl pl pt-BR pt-PT ro-RO ru sk-SK
@@ -24,4 +24,4 @@ rm -rf data/facts/nudger/[1-9]*
     common-crawl CC-MAIN-2026-51 1/12 data/facts/crawl --minutes 300
 
 cargo run --release --package details --example train -- \
-    data/facts data/taxonomy details/model/model.bin
+    data/facts data/taxonomy crates/details/model/model.bin

@@ -1,4 +1,4 @@
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, ensure};
 use database::{read_varint, write_varint};
 
 pub fn encode(bytes: &mut Vec<u8>, numbers: &[u32], end: u32) {
@@ -33,15 +33,18 @@ pub fn decode(bytes: &mut &[u8], end: u32) -> Result<Vec<u32>> {
     let mut next = 0;
 
     for _ in 0..count {
-        let mut gap = 0;
+        let mut gap = 0u64;
         while read()? {
             gap += 1 << width;
+            ensure!(gap < u64::from(end), "wrong number");
         }
         for position in 0..width {
-            gap |= u32::from(read()?) << position;
+            gap |= u64::from(read()?) << position;
         }
-        numbers.push(next + gap);
-        next += gap + 1;
+        let number = next + gap;
+        ensure!(number < u64::from(end), "wrong number");
+        numbers.push(number as u32);
+        next = number + 1;
     }
     *bytes = &bytes[position.div_ceil(8)..];
     Ok(numbers)
@@ -93,5 +96,8 @@ mod tests {
         }
         assert!(rest.is_empty());
         assert!(decode(&mut rest, 1000).is_err());
+
+        let too_large = [&[1][..], &[0xff; 9999]].concat();
+        assert!(decode(&mut too_large.as_slice(), 1000).is_err());
     }
 }

@@ -7,10 +7,10 @@ publish.workspace = true
 
 [dependencies]
 anyhow.workspace = true
-chrono = { version = "0.4", default-features = false, features = ["now"] }
 csv = "1"
 database.workspace = true
 form_urlencoded = "1"
+jiff.workspace = true
 products.workspace = true
 serde.workspace = true
 serde_json = { workspace = true, features = ["raw_value"] }

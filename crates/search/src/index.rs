@@ -11,6 +11,7 @@ use crate::gaps::decode;
 pub const MAGIC: &[u8; 8] = b"SEARCH\x00\x02";
 pub const BUCKETS: u32 = 1 << 24;
 pub const BUCKETS_PER_GROUP: u32 = 64;
+const LARGEST_GROUP: u64 = 16 << 20;
 const GROUPS: usize = (BUCKETS / BUCKETS_PER_GROUP) as usize;
 
 pub struct Index {
@@ -57,6 +58,7 @@ impl Index {
         let group = (bucket / BUCKETS_PER_GROUP) as usize;
         let (start, end) = (self.groups[group], self.groups[group + 1]);
         let length = end.checked_sub(start).context("wrong group")?;
+        ensure!(length <= LARGEST_GROUP, "group is too large");
         let mut bytes = vec![0; length as usize];
         self.file.read_exact_at(&mut bytes, start)?;
 

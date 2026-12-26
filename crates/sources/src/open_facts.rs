@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read};
 
 use anyhow::{Result, ensure};
-use chrono::DateTime;
 use flate2::bufread::MultiGzDecoder;
+use jiff::Timestamp;
 use products::{Fact, Field, Gtin, Source};
 use serde::Deserialize;
 use serde_json::Value;
@@ -338,11 +338,8 @@ fn first_text<const COUNT: usize>(texts: [&Option<String>; COUNT]) -> String {
 }
 
 fn month(seconds: Option<i64>) -> String {
-    let time = seconds.and_then(|seconds| DateTime::from_timestamp(seconds, 0));
-    time.map_or(String::new(), |time| {
-        let date = time.date_naive().to_string();
-        date.get(..7).unwrap_or_default().into()
-    })
+    let time = seconds.and_then(|seconds| Timestamp::from_second(seconds).ok());
+    time.map_or(String::new(), |time| time.strftime("%Y-%m").to_string())
 }
 
 fn stated_nutrients(entry: &Entry) -> BTreeMap<&str, f64> {

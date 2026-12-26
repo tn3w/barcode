@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["companies", "crawler", "database", "details", "products", "search", "site", "sources"]
+members = ["crates/*"]
 
 [workspace.package]
 version = "0.1.0"
@@ -10,11 +10,12 @@ publish = false
 
 [workspace.dependencies]
 anyhow = "1"
-companies = { path = "companies" }
-database = { path = "database" }
-products = { path = "products" }
-search = { path = "search" }
-sources = { path = "sources" }
+companies = { path = "crates/companies" }
+database = { path = "crates/database" }
+jiff = "1"
+products = { path = "crates/products" }
+search = { path = "crates/search" }
+sources = { path = "crates/sources" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 zstd = "0.14"
