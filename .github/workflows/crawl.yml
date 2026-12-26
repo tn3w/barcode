@@ -44,7 +44,7 @@ jobs:
           if gh release view crawl-state > /dev/null; then
             gh release download crawl-state --dir state --clobber
           fi
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: state
           path: state
@@ -62,9 +62,9 @@ jobs:
     env:
       PART: ${{ matrix.part }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: cargo build --release --locked --package crawler
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: state
           path: state
@@ -78,13 +78,13 @@ jobs:
           mkdir hosts
           zstdcat facts/*/*.zst | jq --raw-output .website | sort | uniq --count \
             > "hosts/$PART"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: facts-files-${{ matrix.part }}
           path: facts
           retention-days: 90
           compression-level: 0
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: found-files-${{ matrix.part }}
           path: |
@@ -97,11 +97,11 @@ jobs:
     if: ${{ !cancelled() && needs.state.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: state
           path: state
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: found-files-*
           path: found
@@ -112,7 +112,7 @@ jobs:
             awk '{ sum[$2] += $1 } END { for (host in sum) print sum[host], host }' |
             sort --numeric-sort --reverse > hosts
           test -s hosts
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: hosts
           path: hosts
@@ -132,13 +132,13 @@ jobs:
     env:
       PART: ${{ matrix.part }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: cargo build --release --locked --package crawler
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: state
           path: state
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: hosts
       - run: |
@@ -147,13 +147,13 @@ jobs:
           target/release/crawler common-crawl "$CRAWL" "$PART/12" facts progress \
             --hosts hosts --minutes "${{ inputs.host_minutes || 300 }}"
           rm progress/finished
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: facts-hosts-${{ matrix.part }}
           path: facts
           retention-days: 90
           compression-level: 0
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: found-hosts-${{ matrix.part }}
           path: progress
@@ -165,22 +165,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: cargo build --release --locked --package crawler
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: state
           path: state
       - run: >-
           target/release/crawler shops state/visits facts
           --minutes "${{ inputs.shop_minutes || 300 }}"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: facts-shops
           path: facts
           retention-days: 90
           compression-level: 0
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: visits
           path: state/visits
@@ -193,7 +193,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: artifacts
           pattern: "{state,hosts,visits,found-*}"
