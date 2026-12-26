@@ -25,7 +25,7 @@ serde_json = { workspace = true, features = ["preserve_order"] }
 tokio = { version = "1", features = ["macros", "net", "rt", "signal", "sync", "time"] }
 
 [dev-dependencies]
-jsonschema = { version = "0.48", default-features = false }
+jsonschema = { version = "0.67", default-features = false }
 tempfile = "3"
 zstd.workspace = true
 tower = { version = "0.5", features = ["util"] }
