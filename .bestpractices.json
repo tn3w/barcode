@@ -214,7 +214,7 @@
   "internationalization_status": "Unmet",
   "internationalization_justification": "The website and the API are in English only.",
   "maintenance_or_update_status": "Met",
-  "maintenance_or_update_justification": "New releases replace older ones, which stay readable by the tools of main, and the latest is supported: https://github.com/tn3w/barcode/blob/main/.github/SECURITY.md#supported-versions",
+  "maintenance_or_update_justification": "Users move to a new release by replacing the files, and the latest release is supported: https://github.com/tn3w/barcode/blob/main/.github/SECURITY.md#supported-versions",
   "build_standard_variables_status": "Met",
   "build_standard_variables_justification": "Cargo honours RUSTFLAGS, and the build of zstd, the only C code, honours CC and CFLAGS: https://github.com/tn3w/barcode/blob/main/Cargo.toml",
   "build_preserve_debug_status": "Met",
