@@ -3,8 +3,8 @@ use std::fs::File;
 use std::path::Path;
 
 use anyhow::Result;
-use chrono::Utc;
 use database::{Database, Product};
+use jiff::Timestamp;
 use products::Field;
 use serde_json::value::to_raw_value;
 
@@ -105,7 +105,7 @@ pub fn build(database: &Database, output: &Path) -> Result<()> {
     }
 
     let mut companies = Companies {
-        built: Utc::now().date_naive().to_string(),
+        built: Timestamp::now().strftime("%F").to_string(),
         companies: Vec::new(),
         manufacturers,
         brands,

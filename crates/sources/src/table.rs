@@ -1,8 +1,8 @@
 use std::io::Read;
 
 use anyhow::{Context, Result};
-use chrono::Utc;
 use csv::{ByteRecord, Reader, ReaderBuilder, StringRecord};
+use jiff::Timestamp;
 use products::{Field, Source};
 
 use crate::clean;
@@ -78,5 +78,5 @@ pub fn separated_by(delimiter: u8, table: impl Read) -> Reader<impl Read> {
 }
 
 pub fn this_month() -> String {
-    Utc::now().format("%Y-%m").to_string()
+    Timestamp::now().strftime("%Y-%m").to_string()
 }

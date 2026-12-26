@@ -1,7 +1,8 @@
 # Products by barcode
 
 The whole database behind [barcode.tn3w.dev](https://barcode.tn3w.dev), made by
-[tn3w/barcode](https://github.com/tn3w/barcode).
+[tn3w/barcode](https://github.com/tn3w/barcode). The
+[changelog](https://github.com/tn3w/barcode/blob/main/CHANGELOG.md) names what is new.
 
 | File | Content |
 |---|---|
@@ -23,11 +24,12 @@ cargo run --release --package site . 127.0.0.1:8000               # the API, off
 zstd --decompress --stdout companies.db                           # is JSON
 ```
 
-The programs read the parts as they are. `cat products.db.* > products.db` joins them.
+`gh attestation verify products.db.000 --repo tn3w/barcode` proves that GitHub built a file from
+the repository. The programs read the parts as they are. `cat products.db.* > products.db` joins them.
 For a reader in another language, the
-[format](https://github.com/tn3w/barcode/blob/main/database/README.md#format) is described byte by byte.
+[format](https://github.com/tn3w/barcode/blob/main/crates/database/README.md#format) is described byte by byte.
 That of `companies.db` is
-[here](https://github.com/tn3w/barcode/blob/main/companies/README.md#format).
+[here](https://github.com/tn3w/barcode/blob/main/crates/companies/README.md#format).
 
 ## Names of the fields
 

@@ -1,5 +1,7 @@
 # barcode
 
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18759/badge)](https://www.bestpractices.dev/projects/18759)
+
 What is behind a barcode? An open database of products by GTIN (EAN, UPC), built to be small.
 
 | Crate | Content |
@@ -8,16 +10,16 @@ What is behind a barcode? An open database of products by GTIN (EAN, UPC), built
 | `sources` | Turns open datasets into facts |
 | `crawler` | Collects schema.org product data from Common Crawl and from shops |
 | `database` | Merges facts into one small file and reads it |
-| `details` | Reads a category, measures, labels and allergens out of texts, see its [README](details/README.md) |
-| `companies` | Finds the company behind a product, see its [README](companies/README.md) |
+| `details` | Reads a category, measures, labels and allergens out of texts, see its [README](crates/details/README.md) |
+| `companies` | Finds the company behind a product, see its [README](crates/companies/README.md) |
 | `search` | Finds products by words: which blocks of the database have a word |
 | `site` | API and page |
 
 The finished files are at [barcode.tn3w.dev/downloads](https://barcode.tn3w.dev/downloads/),
-[DOWNLOADS.md](DOWNLOADS.md) explains them.
+[DOWNLOADS.md](DOWNLOADS.md) explains them and [CHANGELOG.md](CHANGELOG.md) names what changed.
 
 The [API](https://barcode.tn3w.dev/docs) needs no key. Every request, also as
-[postman.json](postman.json) to import:
+[postman.json](crates/site/postman.json) to import:
 
 [![Run in Postman](https://run.pstmn.io/button.svg)](https://god.gw.postman.com/run-collection/60993900-3848afff-9c11-4ed8-ae71-d7b7f147e2d8?action=collection%2Ffork&source=rip_markdown&collection-url=entityId%3D60993900-3848afff-9c11-4ed8-ae71-d7b7f147e2d8%26entityType%3Dcollection%26workspaceId%3D61ef819d-90b0-44c4-b83b-412733065f77)
 
@@ -34,18 +36,22 @@ cargo run --release --package sources discogs facts-discogs
 gh release upload facts discogs.zip --clobber
 ```
 
+Bugs, wrong products and ideas are welcome as [issues](https://github.com/tn3w/barcode/issues).
+[CONTRIBUTING.md](.github/CONTRIBUTING.md) explains how to build, test and change the code,
+[SECURITY.md](.github/SECURITY.md) how to report a vulnerability.
+
 ## Labels
 
 Labels, allergens, categories and packaging are identifiers of the
 [taxonomies of Open Food Facts](https://static.openfoodfacts.org/data/taxonomies/). The table
-`products/src/labels.tsv` gives well-known labels an English name, a region, a kind and synonyms.
+`crates/products/src/labels.tsv` gives well-known labels an English name, a region, a kind and synonyms.
 Nutrients that Open Food Facts estimates from the ingredients are left out.
 
 ## Licenses
 
-The code is Apache-2.0. `details/model/categories.tsv` is a part of the
+The code is Apache-2.0. `crates/details/model/categories.tsv` is a part of the
 [Shopify Product Taxonomy](https://github.com/Shopify/product-taxonomy) under the
-[MIT license](details/model/LICENSE). The database is under the
+[MIT license](crates/details/model/LICENSE). The database is under the
 [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/) and contains data from
 [Nudger](https://nudger.fr/opendata), [Open Food Facts](https://world.openfoodfacts.org) and its
 sister projects, [Common Crawl](https://commoncrawl.org) and:

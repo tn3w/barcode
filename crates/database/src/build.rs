@@ -4,8 +4,8 @@ use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, anyhow, ensure};
-use chrono::Utc;
 use itertools::Itertools;
+use jiff::Timestamp;
 use products::{Field, Gtin, Source};
 use rayon::prelude::*;
 use zstd::bulk::Compressor;
@@ -28,7 +28,7 @@ pub fn build(merged_directory: &Path, output: &Path) -> Result<Metadata> {
     ensure!(survey.products > 0, "no products");
 
     let metadata = Metadata {
-        built: Utc::now().date_naive().to_string(),
+        built: Timestamp::now().strftime("%F").to_string(),
         products: survey.products,
         sources: survey.products_per_source.keys().copied().collect(),
         products_per_source: survey.products_per_source,
