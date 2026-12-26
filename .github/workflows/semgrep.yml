@@ -22,10 +22,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The rule reports canonical links, which load nothing.
       - run: >
           docker run --rm -v "$PWD:/src" "$IMAGE" semgrep scan --metrics off
           --config p/default --config p/rust --config p/javascript
           --config p/github-actions --config p/secrets
+          --exclude-rule html.security.audit.missing-integrity.missing-integrity
           --severity WARNING --severity ERROR
           --sarif --output semgrep.sarif
       - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7

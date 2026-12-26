@@ -61,6 +61,7 @@ jobs:
         part: &parts [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     env:
       PART: ${{ matrix.part }}
+      MINUTES: ${{ inputs.file_minutes }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -74,7 +75,7 @@ jobs:
           mkdir progress
           mv state/finished progress
           target/release/crawler common-crawl "$CRAWL" "$PART/12" facts progress \
-            --minutes "${{ inputs.file_minutes }}"
+            --minutes "$MINUTES"
           rm progress/finished
       - run: |
           mkdir hosts
@@ -133,6 +134,7 @@ jobs:
         part: *parts
     env:
       PART: ${{ matrix.part }}
+      MINUTES: ${{ inputs.host_minutes || 300 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -149,7 +151,7 @@ jobs:
           mkdir progress
           mv state/finished progress
           target/release/crawler common-crawl "$CRAWL" "$PART/12" facts progress \
-            --hosts hosts --minutes "${{ inputs.host_minutes || 300 }}"
+            --hosts hosts --minutes "$MINUTES"
           rm progress/finished
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -168,6 +170,8 @@ jobs:
     if: ${{ github.event_name == 'schedule' || inputs.shop_minutes > 0 }}
     runs-on: ubuntu-latest
     timeout-minutes: 350
+    env:
+      MINUTES: ${{ inputs.shop_minutes || 300 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -179,7 +183,7 @@ jobs:
           path: state
       - run: >-
           target/release/crawler shops state/visits facts
-          --minutes "${{ inputs.shop_minutes || 300 }}"
+          --minutes "$MINUTES"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: facts-shops
