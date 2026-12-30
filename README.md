@@ -1,6 +1,7 @@
 # barcode
 
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18759/badge)](https://www.bestpractices.dev/projects/18759)
+[![M8ven Score](https://m8ven.ai/badge/mcp/tn3w-barcode-6ufjwx?v=6b35555c3b1a9cccd158af917efda07ae61b7c1b4ebd3ba04b360853)](https://m8ven.ai/mcp/tn3w-barcode-6ufjwx?s=readme)
 
 What is behind a barcode? An open database of products by GTIN (EAN, UPC), built to be small.
 
