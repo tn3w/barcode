@@ -1,0 +1,35 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "dev.tn3w/barcode",
+  "title": "Barcode lookup",
+  "description": "Products by barcode: name, brand, company, category, ingredients and nutrition",
+  "version": "1.0.0",
+  "websiteUrl": "https://barcode.tn3w.dev/",
+  "icons": [
+    {
+      "src": "https://barcode.tn3w.dev/favicon.svg",
+      "mimeType": "image/svg+xml",
+      "sizes": [
+        "any"
+      ]
+    },
+    {
+      "src": "https://barcode.tn3w.dev/apple-touch-icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "180x180"
+      ]
+    }
+  ],
+  "repository": {
+    "url": "https://github.com/tn3w/barcode",
+    "source": "github",
+    "subfolder": "crates/site"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://barcode.tn3w.dev/mcp"
+    }
+  ]
+}
