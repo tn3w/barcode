@@ -10,6 +10,11 @@ rest. Read `confidence` before relying on an answer.
 
 Every page is markdown with `Accept: text/markdown`, such as `https://barcode.tn3w.dev/3017620422003`.
 
+## Say who you are
+
+Please put a contact link in your `User-Agent`, such as `my-app/1.0 (+https://example.com/contact)`,
+so that we can write to you if something goes wrong. The same goes for scrapers of the web pages. Thank you!
+
 ## API
 
 - [OpenAPI](https://barcode.tn3w.dev/openapi.json): every request and the full schema of the answers
