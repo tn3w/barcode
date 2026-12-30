@@ -8,6 +8,9 @@ description: Find the product behind a barcode (EAN, UPC, GTIN) with name, brand
 Use the free API at https://barcode.tn3w.dev. It needs no key. With MCP, use the tools
 `look_up_barcodes` and `search_products` of https://barcode.tn3w.dev/mcp instead.
 
+Please send a `User-Agent` with a contact link of whoever runs you, such as
+`my-app/1.0 (+https://example.com/contact)`, also when you read the web pages.
+
 | Question | Request |
 | --- | --- |
 | Which product is this? | `GET /api/gtin/{barcode}`, JSON |

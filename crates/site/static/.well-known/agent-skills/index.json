@@ -6,7 +6,7 @@
       "type": "skill-md",
       "description": "Find the product behind a barcode (EAN, UPC, GTIN) with name, brand, company, category, ingredients, allergens and nutrition, for one barcode, up to 100 at once, all products of a barcode prefix, or products by words of their name. Use when a task involves barcodes, product data or food labels.",
       "url": "/.well-known/agent-skills/barcode-lookup/SKILL.md",
-      "digest": "sha256:95d793726e081d360fa294f043056831637ca13ea06d7a5d44d7592f4c560fcc"
+      "digest": "sha256:dd5b82d2c6018723e0b8ec9c9b52c9419834d033ff706a38a214b25c308b55f0"
     }
   ]
 }
