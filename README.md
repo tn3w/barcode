@@ -18,11 +18,6 @@ What is behind a barcode? An open database of products by GTIN (EAN, UPC), built
 The finished files are at [barcode.tn3w.dev/downloads](https://barcode.tn3w.dev/downloads/),
 [DOWNLOADS.md](DOWNLOADS.md) explains them and [CHANGELOG.md](CHANGELOG.md) names what changed.
 
-The [API](https://barcode.tn3w.dev/docs) needs no key. Every request, also as
-[postman.json](crates/site/postman.json) to import:
-
-[![Run in Postman](https://run.pstmn.io/button.svg)](https://god.gw.postman.com/run-collection/60993900-3848afff-9c11-4ed8-ae71-d7b7f147e2d8?action=collection%2Ffork&source=rip_markdown&collection-url=entityId%3D60993900-3848afff-9c11-4ed8-ae71-d7b7f147e2d8%26entityType%3Dcollection%26workspaceId%3D61ef819d-90b0-44c4-b83b-412733065f77)
-
 Every source writes facts to `<directory>/<shard>/<name>.ndjson.zst`. `database` merges the 64
 shards one by one, so no step needs all data in memory or on disk. GitHub Actions does all heavy
 work and publishes the finished file as a release.
@@ -39,6 +34,16 @@ gh release upload facts discogs.zip --clobber
 Bugs, wrong products and ideas are welcome as [issues](https://github.com/tn3w/barcode/issues).
 [CONTRIBUTING.md](.github/CONTRIBUTING.md) explains how to build, test and change the code,
 [SECURITY.md](.github/SECURITY.md) how to report a vulnerability.
+
+## API
+
+The [API](https://barcode.tn3w.dev/docs) needs no key.
+[`openapi.json`](https://barcode.tn3w.dev/openapi.json) describes every request and field in the
+OpenAPI 3.1 format, to generate a client or give to an AI assistant.
+
+Every request, also as [postman.json](crates/site/postman.json) to import:
+
+[![Run in Postman](https://run.pstmn.io/button.svg)](https://god.gw.postman.com/run-collection/60993900-3848afff-9c11-4ed8-ae71-d7b7f147e2d8?action=collection%2Ffork&source=rip_markdown&collection-url=entityId%3D60993900-3848afff-9c11-4ed8-ae71-d7b7f147e2d8%26entityType%3Dcollection%26workspaceId%3D61ef819d-90b0-44c4-b83b-412733065f77)
 
 ## Labels
 
